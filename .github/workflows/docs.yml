@@ -45,6 +45,22 @@ jobs:
           for page in class_progress_bar class_bar_display class_bar_pos classin_p_r_o_g_m_e_m structbarstyle; do
             test -f "docs/html/$page.html" || { echo "::error::docs/html/$page.html was not generated"; exit 1; }
           done
+      # The README links to these files with relative paths, which work on GitHub;
+      # copy them so the same links also work on the Pages site. This also makes
+      # the bar style editor usable online.
+      - name: Copy files the README links to
+        run: |
+          mkdir -p docs/html/src docs/html/extras
+          cp src/*.h docs/html/src/
+          cp extras/BarStyleEditor.html docs/html/extras/
+      - name: Check relative links on the main page
+        run: |
+          cd docs/html
+          status=0
+          for link in $(grep -o 'href="[^"#:]*"' index.html | sed 's/^href="//; s/"$//' | sort -u); do
+            test -f "$link" || { echo "::error::index.html links to missing file $link"; status=1; }
+          done
+          exit $status
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
