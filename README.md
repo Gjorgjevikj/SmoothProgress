@@ -21,6 +21,7 @@ A normal character LCD can only show whole characters, so a plain progress bar j
 - [How it works](#how-it-works)
 - [Choosing a style](#choosing-a-style)
 - [API summary](#api-summary)
+- [Faster updates: optimized display](#faster-updates-optimized-display)
 - [Saving RAM: styles in flash](#saving-ram-styles-in-flash)
 - [Troubleshooting](#troubleshooting)
 - [Examples](#examples)
@@ -164,10 +165,39 @@ For the details of the data format, see the `barstyle` structure in [`src/barsty
 | `bar.showProgress(px);` | Draw the bar with `px` pixels filled (0..`bar.size()`) |
 | `bar.size()` | Number of pixels the bar can show |
 | `bar.setPosition(col, row);` / `bar.setLength(n);` | Move or resize the bar (clear the old place yourself) |
+| `bar.invalidate();` | With `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`: redraw the whole bar next time (after `lcd.clear()` or text printed over it) |
 
 Values outside the valid range are clamped, so `showProgressPct(120)` draws a full bar.
 
 Full reference: [gjorgjevikj.github.io/SmoothProgress](https://gjorgjevikj.github.io/SmoothProgress/) and the comments in [`src/SmoothProgress.h`](src/SmoothProgress.h).
+
+## Faster updates: optimized display
+
+By default, every `showProgress...` call sends **all** characters of the bar to the LCD. Define `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY` and each bar remembers what it shows, so a call sends **only the characters that changed** (usually 1 or 2), and nothing at all when the value is the same:
+
+```cpp
+#define SMOOTH_PROGRESS_OPTIMIZED_DISPLAY   // BEFORE including SmoothProgress.h
+#include <LiquidCrystal_I2C.h>
+#include <SmoothProgress.h>
+```
+
+| | Default | Optimized |
+|---|---|---|
+| Bytes sent per update, 16-character bar | ~26 | ~9 |
+| Bytes sent per update, 40-character bar | ~50 | ~9 |
+| Bytes sent when the value did not change | ~26 to 50 | 0 |
+| Extra RAM | none | 5 bytes per bar + 1 per display on AVR (8 bytes per bar on 32-bit boards) |
+| Extra flash (Uno) | none | about 250 to 350 bytes |
+
+The bar is redrawn completely after `setStyle()`, `begin()`, `setPosition()` and `setLength()`. If anything else writes over the bar on the screen, such as `lcd.clear()` or `lcd.print()`, call `bar.invalidate()` so that the next update redraws it completely:
+
+```cpp
+lcd.clear();
+bar.invalidate();          // the screen no longer shows the bar
+bar.showProgressPct(p);    // draws the whole bar again
+```
+
+`invalidate()` also compiles (and does nothing) without the define, so a sketch can switch the option on and off freely.
 
 ## Saving RAM: styles in flash
 
@@ -194,7 +224,8 @@ barDisplay.setStyle(inPROGMEM(barStyle1));       // also when changing styles
 | Two bars flicker or copy each other | Give every bar on the same LCD a different id (last constructor argument: 0, 1, 2, 3). |
 | Your own `lcd.createChar` characters disappear | The bars use custom characters 0..3 plus 4+id. With only bar 0, characters 5, 6 and 7 are free (see the `SinglePBudc` example). Libraries such as BigNumbers or LCDGraph also use them and will clash. |
 | A vertical bar is drawn in the wrong place | `row` is the **bottom** of a vertical bar. It must be at least `length - 1`. |
-| Display flickers or the sketch is slow | Each call redraws the whole bar. Only call `showProgress...` when the value changes. |
+| Display flickers or the sketch is slow | Each call redraws the whole bar. Only call `showProgress...` when the value changes, or use the [optimized display](#faster-updates-optimized-display) option. |
+| With `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`, parts of the bar are missing after `lcd.clear()` | Call `bar.invalidate()` after clearing or printing over the bar. |
 | Old number digits stay on screen (`100%` then `99%%`) | Print a few spaces after the number, or use `sprintf(buf, "%3d%%", p)`. |
 | Compile error about `LCD` being defined twice | Another library (e.g. New LiquidCrystal) also defines `LCD`. Put `#define SMOOTH_PROGRESS_NO_LEGACY_NAMES` before `#include <SmoothProgress.h>` and use `SmoothProgressDisplay` instead of `LCD`. |
 
@@ -225,10 +256,10 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 
 - At most 4 independent bars per display (the LCD has only 8 custom characters).
 - All bars on one display share the same style.
-- Every update redraws the whole bar, which is slow on these displays, so update only on change.
+- By default every update redraws the whole bar, which is slow on these displays, so update only on change (or use the [optimized display](#faster-updates-optimized-display) option).
 - Conflicts with other libraries that use the custom characters (e.g. [BigNumbers](https://github.com/seanauff/BigNumbers), [LCDGraph](https://github.com/jgOhYeah/LCDGraph)).
 
-Ideas for the future: redraw only the characters that changed; linear gauge/slider mode.
+Ideas for the future: linear gauge/slider mode.
 
 ## License
 
