@@ -14,7 +14,7 @@
  *   5. one on the right edge  
  * Except for the character representing the growing edge, the other 4 are common for all progress bars on the display.
  * 4 common + 4 growing edges = 4 independent progress bars at once
- * If only 1 progress bar is in use, 3 user definable characters ca be used for other purposes.
+ * If only 1 progress bar is in use, 3 user definable characters can be used for other purposes.
  * Using 2 progress bars will leave you with 2 user definable characters and so on.
  * The codes of the user definable characters are 0-7. The characters with the codes 0-3 are used for the common ones, 
  * and the next ones (4-7) for each of the progress bars in ascending order of the progress bar number. 

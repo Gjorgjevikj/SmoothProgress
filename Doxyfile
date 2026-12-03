@@ -1,0 +1,26 @@
+# Doxygen configuration for the SmoothProgress API reference.
+# Build the docs locally by running `doxygen` in this folder (output: docs/html, ignored by git).
+# They are built and published to GitHub Pages automatically by .github/workflows/docs.yml.
+# Only the settings that differ from Doxygen's defaults are listed.
+
+PROJECT_NAME           = SmoothProgress
+PROJECT_NUMBER         = 1.1.0
+PROJECT_BRIEF          = "Smooth progress bars for character LCD displays for Arduino"
+PROJECT_LOGO           = extras/SmoothProgressLogoS.png
+
+OUTPUT_DIRECTORY       = docs
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+
+INPUT                  = src README.md
+FILE_PATTERNS          = *.h *.md
+USE_MDFILE_AS_MAINPAGE = README.md
+IMAGE_PATH             = extras
+
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO

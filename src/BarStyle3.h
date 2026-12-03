@@ -5,10 +5,15 @@
 // to be used with SmoothProgress library
 // https://github.com/Gjorgjevikj/SmoothProgress.git
 // 
-// Defines a smooth horizontal progress bar rounded style no frame
-// 1 pixel frame, no margin (full height), more rounded edges
+// Defines a smooth horizontal progress bar in a rounded frame
+// 1 pixel rounded frame, no margin (fills the whole inside)
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyle3);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_3_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyle3));
 
 #if (defined BAR_STYLE_3_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle

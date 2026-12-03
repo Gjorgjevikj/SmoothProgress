@@ -8,7 +8,12 @@
 // Defines a horizontal PLAIN smooth progress bar
 // no frame, no margin, rounded edges
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyle2);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_2_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyle2));
 
 #if (defined BAR_STYLE_2_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle

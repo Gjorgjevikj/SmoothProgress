@@ -8,7 +8,12 @@
 // Defines a smooth horizontal progress bar representing a battery
 // 1 pixel frame, 1 pixel margin, 2 pixel offsets 
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyleBat0);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_BAT0_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyleBat0));
 
 #if (defined BAR_STYLE_BAT0_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle

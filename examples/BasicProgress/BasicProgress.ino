@@ -8,7 +8,7 @@
 
 // Wiring
 // For serial (I2C) wiring follow the recommendations for your adapter board
-// or for the most common boards you can find a guide at https://create.arduino.cc/projecthub/arduino_uno_guy/i2c-liquid-crystal-displays-5b806c
+// or for the most common boards you can find a guide at the Wiring section of the README: https://github.com/Gjorgjevikj/SmoothProgress#wiring
 //
 // For parallel (direct I/O control) you can find a guide at https://docs.arduino.cc/learn/electronics/lcd-displays
 // The most common wiring (also used here) is:
@@ -37,11 +37,11 @@
 //#include <LiquidCrystal_I2C.h> 
 #include <LiquidCrystal.h> 
 
-// than include the Smooth progress bars library
+// then include the Smooth progress bars library
 #include <SmoothProgress.h>
 
 // SmoothProgress supports progress bars in different visual styles
-// Each style is stored in separate .h file that should be included next (you have to use at leas one)
+// Each style is stored in separate .h file that should be included next (you have to use at least one)
 // Let's include the style for horizontal progress bar as a square frame with 1 pixel margin
 #include <BarStyle1.h>
 

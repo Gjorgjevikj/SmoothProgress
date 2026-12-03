@@ -1,235 +1,267 @@
 /**
-  SmoothProgress library v 1.0.0
-  Name: SmoothProgress
-  Purpose: Draws up to 4 independent smooth progress bars on the character based LCD displays for Arduino
+  @file SmoothProgress.h
+  @brief SmoothProgress library: up to 4 independent smooth progress bars on character LCD displays for Arduino
 
   @author Dejan Gjorgjevikj
-  @version 1.0.0, 8/2022
+  @version 1.1.0
 
-Smooth LCD progress bar for the character based LCD displays for Arduino
-Library for displaying horizontal or vertical progress bar on a character based LCD like Hitachi HD44780 16x2 or 20x4
-Relies on the LiquidCrystal.h or LiquidCrystal_I2C.h library (and should work on any platform that supports this library or similar).
-Uses the user definable characters of the LCD display and can display up to 4 smooth progress bars simultaneously.
-Supports horizontal and vertical progress bars. 
-Supports different visual styles for the progress bars (distributed with the library as separate .h files or user defined)
-The bit-mask data for the styles in struct bar style (49 bytes) can be stored in RAM or in PROGMEM
-Supports progress bars on multiple connected LCD displays - each display with possibly different progress bar style, 4 progress bars per display
+Smooth progress bars for character LCD displays (Hitachi HD44780 compatible, e.g. 16x2, 20x4).
+Works on top of LiquidCrystal, LiquidCrystal_I2C, hd44780 or any similar library whose LCD class
+provides write(uint8_t), setCursor(col, row) and createChar(slot, uint8_t[8]).
+
+Quick reference (see examples/HelloProgress for a complete sketch):
+\code
+    #include <LiquidCrystal_I2C.h>          // 1. the LCD library FIRST
+    #include <SmoothProgress.h>             // 2. then this library
+    #include <BarStyle1.h>                  // 3. then one (or more) styles
+
+    LiquidCrystal_I2C lcd(0x27, 16, 2);
+    LCD barDisplay(lcd, barStyle1);                 // LCD + style
+    SmoothProgressBar bar(barDisplay, 16, 0, 1);    // length 16, column 0, row 1, id 0
+
+    setup(): lcd.init(); barDisplay.begin();
+    loop():  bar.showProgressPct(percent);          // 0..100
+\endcode
+
+How it works:
+The LCD has only 8 user-definable characters (CGRAM slots 0..7). Slots 0..3 hold the 4 characters
+shared by all bars on one display (blank middle, full middle, begin edge, end edge); slot 4+id holds
+the partially filled "growing edge" of bar `id`. Hence: at most 4 bars per display, and all bars on
+one display share the same style.
 
 Known limitations:
- - at most 4 independent progress bars can be shown (restricted by the limitation of only 8 user definable characters on these displays)
- - all progress bars on the LCD share the same style (due to hardware limitations of only 8 user definable characters on these displays)
- - the progress bars are "drawn" by printing over all the characters defining the progress bar on every call of showProgress
+ - at most 4 independent progress bars per display (ids 0..3)
+ - all progress bars on one LCD share the same style
+ - every showProgress call redraws all characters of the bar (call it only when the value changes)
+ - conflicts with other libraries that also use the user-definable characters
 
 This library is distributed in the hope that it will be useful, but
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE either express or implied.
-Released into the public domain.
 Distributed under: GPL 3.0 License
 
 https://github.com/Gjorgjevikj/SmoothProgress.git
-
 */
 
 #ifndef SMOOTH_PROGRESS_H
 #define SMOOTH_PROGRESS_H
 
-#define SMOOTH_PROGRESS_VER 1.0.0
+// Library version. Use the numeric macros for compile-time checks, e.g.
+//   #if SMOOTH_PROGRESS_VERSION_MAJOR > 1 || SMOOTH_PROGRESS_VERSION_MINOR >= 1
+#define SMOOTH_PROGRESS_VERSION_MAJOR 1
+#define SMOOTH_PROGRESS_VERSION_MINOR 1
+#define SMOOTH_PROGRESS_VERSION_PATCH 0
+#define SMOOTH_PROGRESS_VER 1.1.0   // legacy, kept for compatibility (not usable in #if)
 
-#include <barstyle.h>
+#include "barstyle.h"
 
-//try to determine the LCD library included
-#if defined(LiquidCrystal_I2C_h) 
+// Try to determine which LCD library was included. The LCD library's header must be
+// included BEFORE SmoothProgress.h, because detection relies on its include guard.
+#if defined(LiquidCrystal_I2C_h)
 #define LCD_OBJ LiquidCrystal_I2C
-//#if defined(hd44780_h) 
 #elif defined(hd44780_I2Cexp_h)
 #define LCD_OBJ hd44780_I2Cexp
 #elif defined(hd44780_HC1627_I2C_h)
 #define LCD_OBJ hd44780_HC1627_I2C
 #elif defined(hd44780_I2Clcd_h)
-#define LCD_OBJ hd44780_I2Clcd 
+#define LCD_OBJ hd44780_I2Clcd
 #elif defined(FDB_LIQUID_CRYSTAL_I2C_H)
 #define LCD_OBJ LiquidCrystal_I2C
 #elif defined(LiquidCrystal_h)
 #define LCD_OBJ LiquidCrystal
 #else
 #define LCD_OBJ ERROR_NO_LCD_OBJ
-#error "No supported LiquidCrystal library included. Please check that the LiquidCrystal library is included BEFORE SmoothProgress.h"
+#error "No supported LiquidCrystal library included. Include your LCD library (e.g. <LiquidCrystal.h> or <LiquidCrystal_I2C.h>) BEFORE <SmoothProgress.h>"
 #endif
 
-// constants to specify where there the data for the progress bar style (bit-masks) are stored in memory (SRAM) or in flash (PROGMEM)
-enum MemoryType { RAM = 0, FLASH = 1, DATA = 0, PROG = 1 };
+// Where the bit-masks of a bar style are stored: in RAM (SRAM) or in FLASH (PROGMEM).
+namespace SmoothProgressMem
+{
+    enum MemoryType : byte { InRAM = 0, InFLASH = 1 };
+}
 
-class __FlashBarStyleHelper;
-#define FBS(style) (reinterpret_cast<const __FlashBarStyleHelper *>(style))
+// Legacy global names, kept so existing sketches still compile.
+// Define SMOOTH_PROGRESS_NO_LEGACY_NAMES before including this header to avoid them
+// (they are skipped automatically where FLASH is already a macro, e.g. on STM32 cores).
+#ifndef SMOOTH_PROGRESS_NO_LEGACY_NAMES
+#ifndef FLASH
+enum MemoryType { RAM = 0, FLASH = 1, DATA = 0, PROG = 1 };
+#endif
+#endif
 
 /// <summary>
-/// Helper class to wrap the barstyle structure when passing the structure "object" to a function
-/// so that a distinction can be made where it is stored in RAM or in FLASH
-/// if the progress bar style holding the bitmasks is defined to be stored in FLASH
-/// using static const PROGMEM struct barstyle styleName = ...
-/// wrap it up with inPROGMEM when passing it as an argument (as const reference) to the functions / constructors
+/// Marks a bar style as stored in FLASH (PROGMEM).
+/// If a style is defined with `static const PROGMEM struct barstyle ...` (or a BarStyleXX.h header is
+/// included after `#define BAR_STYLES_IN_PROGMEM`), it MUST be passed wrapped:
+/// \code
+///     LCD barDisplay(lcd, inPROGMEM(barStyle1));
+///     barDisplay.setStyle(inPROGMEM(barStyle2));
+/// \endcode
+/// Passing a FLASH style without the wrapper compiles, but shows garbage characters.
 /// </summary>
 class inPROGMEM
 {
 public:
-    /// <summary>
-    /// Wrapper to be used when passing the barstyle structure (as const reference) to the functions / constructors
-    /// </summary>
-    /// <param name="bs">const reference to the structure ("object") stored in FLASH (PROGMEM) holding the style definition</param>
-    /// <seealso cref="struct barstyle"/>
+    /// <param name="bs">the barstyle structure stored in FLASH (PROGMEM)</param>
     inPROGMEM(const barstyle& bs) : bsp(&bs) {}
     inline const barstyle* unwrap() const { return bsp; }
 private:
     const barstyle* bsp;
 };
 
-template <class DISP = LCD_OBJ>
+/// <summary>
+/// Binds one LCD display to one progress bar style (all bars on one display share the style).
+/// Usually used through the typedef `LCD` (or `SmoothProgressDisplay`).
+/// </summary>
+/// <typeparam name="LcdT">the class of the LCD object, e.g. LiquidCrystal or LiquidCrystal_I2C</typeparam>
+template <class LcdT = LCD_OBJ>
 class BarDisplay
 {
 public:
-    // constants defining which character positions for the user definable characters will be used for what purpose when drawing the progress bar
+    // CGRAM slots (user-definable character codes 0..7) used for drawing the bars.
+    // Slots 0..3 are shared by all bars on this display; slot ProgBarCharPartial + id (4..7)
+    // holds the partially filled character of bar `id`. Unused slots (e.g. 5..7 when only
+    // bar 0 is used) are free for your own lcd.createChar() characters.
     enum UDCharCode : byte { ProgBarCharBlank = 0, ProgBarCharFull, ProgBarCharBegin, ProgBarCharEnd, ProgBarCharPartial };
 
     /// <summary>
-    /// BarDisplay constructor
-    /// creates the object that bounds the LCD display to the bar style defined in the barstyle struct
-    /// the style is common for all progress bars on that display (hardware limitations of the LCD displays that have only 8 user definable characters)
+    /// Creates the display/style pair. Does not touch the hardware: call begin() in setup().
     /// </summary>
-    /// <param name="displ">the object (as created by the LiquidCrystal library) used to access the particular LCD display</param>
-    /// <param name="bs">the structure defining the masks for the progress bar style stored in RAM</param>
-    BarDisplay(DISP& displ, const barstyle& bs) : disp(displ), barStyle(&bs), styleMemPlacement(RAM) { }
+    /// <param name="displ">the LCD object created with your LCD library</param>
+    /// <param name="bs">bar style stored in RAM, e.g. barStyle1</param>
+    BarDisplay(LcdT& displ, const barstyle& bs) : disp(displ), barStyle(&bs), styleMemPlacement(SmoothProgressMem::InRAM) { }
 
     /// <summary>
-    /// BarDisplay constructor
-    /// creates the object that bounds the LCD display to the bar style defined in the barstyle struct
-    /// the style is common for all progress bars on that display (hardware limitations of the LCD displays that have only 8 user definable characters)
+    /// Creates the display/style pair for a style stored in FLASH. Call begin() in setup().
     /// </summary>
-    /// <param name="displ">the object (as created by the LiquidCrystal library) used to access the LCD display</param>
-    /// <param name="wraped">inPROGMEM wrapper object for the structure defining the masks for the progress bar style stored in FLASH</param>
-    BarDisplay(DISP& displ, const inPROGMEM& wraped) : disp(displ), barStyle(wraped.unwrap()), styleMemPlacement(FLASH) { }
-
-    BarDisplay(DISP& displ, const barstyle* bsp) : disp(displ), barStyle(bsp), styleMemPlacement(RAM) { }
-    BarDisplay(DISP& displ, const __FlashBarStyleHelper* bspf) : disp(displ), barStyle(bspf), styleMemPlacement(FLASH) { }
+    /// <param name="displ">the LCD object created with your LCD library</param>
+    /// <param name="wrapped">bar style stored in FLASH, wrapped: inPROGMEM(barStyle1)</param>
+    BarDisplay(LcdT& displ, const inPROGMEM& wrapped) : disp(displ), barStyle(wrapped.unwrap()), styleMemPlacement(SmoothProgressMem::InFLASH) { }
 
     BarDisplay(const BarDisplay&) = delete;
     BarDisplay& operator=(const BarDisplay&) = delete;
 
     /// <summary>
-    /// Access to the display object for low level functions of the LCD
+    /// Access to the underlying LCD object (for setCursor, print, clear, ...)
     /// </summary>
-    /// <returns>a pointer to the LCD display object</returns>
-    inline DISP & display() const
+    /// <returns>a reference to the LCD display object</returns>
+    inline LcdT & display() const
     {
         return disp;
     }
 
     /// <summary>
-    /// Access to the bar style structure 
+    /// Access to the bar style structure. If the style is in FLASH, the returned reference points to
+    /// PROGMEM and its contents must not be read directly (comparing addresses is fine).
     /// </summary>
-    /// <returns>reference to barstyle structure defining the style of the progress bars on the display</returns>
+    /// <returns>reference to the barstyle structure used on this display</returns>
     inline const barstyle& getStyle() const
     {
         return *barStyle;
     }
 
     /// <summary>
-    /// Sets the style of the progress bars on the display
+    /// Changes the style of all progress bars on this display (stored in RAM) and reloads the characters.
+    /// The bars change appearance on their next showProgress call.
     /// </summary>
-    /// <param name="bs">barstyle structure (stored in RAM) holding the definition of the style</param>
+    /// <param name="bs">barstyle structure stored in RAM</param>
     void setStyle(const barstyle& bs)
     {
         barStyle = &bs;
-        styleMemPlacement = RAM;
+        styleMemPlacement = SmoothProgressMem::InRAM;
         begin();
     }
 
     /// <summary>
-    /// Sets the style of the progress bars on the display
+    /// Changes the style of all progress bars on this display (stored in FLASH) and reloads the characters.
     /// </summary>
-    /// <param name="bs">barstyle structure (stored in FLASH wrap it up using inPROGMEM(.) !) holding the definition of the style</param>
-    void setStyle(const inPROGMEM& wraped)
+    /// <param name="wrapped">barstyle structure stored in FLASH, wrapped: inPROGMEM(barStyleX)</param>
+    void setStyle(const inPROGMEM& wrapped)
     {
-        barStyle = wraped.unwrap();
-        styleMemPlacement = FLASH;
+        barStyle = wrapped.unwrap();
+        styleMemPlacement = SmoothProgressMem::InFLASH;
         begin();
     }
 
     /// <summary>
-    /// Access to the parameters of the style 
+    /// Returns the style parameters (offsets and orientation), reading them from RAM or FLASH as needed.
     /// </summary>
-    /// <returns>reference to the nested structure bspar defining the offsets and the orientation of the progress bars</returns>
+    /// <returns>a copy of the bspar structure of the current style</returns>
     barstyle::bspar stylePar() const
     {
-        if (styleMemPlacement == RAM)
+        if (styleMemPlacement == SmoothProgressMem::InRAM)
         {
-            return(barStyle->stylePar);
+            return barStyle->stylePar;
         }
-        else
-        {
-            uint8_t m = pgm_read_byte(&(barStyle->stylePar));
-            return *(reinterpret_cast<struct barstyle::bspar*>(&m));
-        }
+        barstyle::bspar p;
+        memcpy_P(&p, &(barStyle->stylePar), sizeof(p));
+        return p;
     }
 
     /// <summary>
-    /// Returns the start offset (in pixels) of the progress bars
+    /// Pixels at the start (left/bottom) of the bar taken by the frame and margin of the style
     /// </summary>
-    /// <returns>start offset (in pixels)</returns>
+    /// <returns>start offset in pixels (0..7)</returns>
     inline int styleStartOffset() const
     {
         return stylePar().startOffset;
     }
 
     /// <summary>
-    /// Returns the end offset (in pixels) of the progress bars
+    /// Pixels at the end (right/top) of the bar taken by the frame and margin of the style
     /// </summary>
-    /// <returns>end offset (in pixels)</returns>
+    /// <returns>end offset in pixels (0..7)</returns>
     inline int styleEndOffset() const
     {
         return stylePar().endOffset;
     }
 
     /// <summary>
-    /// Returns the orientation of the progress bar
+    /// Returns the orientation of the progress bars of this style
     /// </summary>
-    /// <returns>orientation 0:Horizontal==0 or 1:Vertical</returns>
+    /// <returns>barstyle::Horizontal (0) or barstyle::Vertical (1)</returns>
     inline uint8_t styleOrientation() const
     {
         return stylePar().dir;
     }
 
     /// <summary>
-    /// Initializes the BarDisplay object with the progress bar style 
+    /// Loads the 4 shared bar characters into the LCD (CGRAM slots 0..3).
+    /// Call it in setup() AFTER the LCD library's own begin()/init().
+    /// Writing CGRAM leaves the LCD's address pointer in character memory, so the cursor is moved to
+    /// (0,0) afterwards; otherwise the next lcd.print() would overwrite the custom characters.
     /// </summary>
     void begin() const
     {
-        // create the blank piece in the middle 
+        // the blank piece in the middle (frame only)
         createChar(ProgBarCharBlank, (barStyle->middleMask[barstyle::ORmask]));
-        // create the completely filled piece in the middle 
+        // the completely filled piece in the middle
         createChar(ProgBarCharFull, barStyle->middleMask);
-        // create the full piece at the beginning (left edge of the frame when filled, bottom on vertical progress bar)
+        // the full piece at the beginning (left edge of a horizontal bar, bottom of a vertical one)
         createChar(ProgBarCharBegin, barStyle->startMask);
-        // create the blank piece at the end (right edge of the frame when blank, top on vertical progress bar)
-        createChar(ProgBarCharEnd, (barStyle->endMask[barstyle::ORmask])); 
+        // the blank piece at the end (right edge of a horizontal bar, top of a vertical one)
+        createChar(ProgBarCharEnd, (barStyle->endMask[barstyle::ORmask]));
+        // back to display memory (see above)
+        disp.setCursor(0, 0);
     }
 
     /// <summary>
-    /// Creates a user defined character in the CGRAM of the LCD display 
+    /// Creates a partially filled user-defined character in the CGRAM of the LCD display
     /// </summary>
-    /// <param name="udChr">character code position 0-7</param>
-    /// <param name="xMask">pointer to masks (AND and OR in PROGMEM) to be used when defining the character</param>
-    /// <param name="mask">mask (left filled with 1's) defining how much the character will be filled</param>
+    /// <param name="udChr">character code (CGRAM slot) 0..7</param>
+    /// <param name="xMask">AND and OR masks of the style (in RAM or FLASH, as the style)</param>
+    /// <param name="mask">fill mask: the set bits mark which pixel columns (horizontal) or rows (vertical) are filled</param>
     void makeChar(byte udChr, const uint8_t xMask[2][barstyle::CharPatRows], uint8_t mask) const
     {
         uint8_t t[barstyle::CharPatRows];
-        if (styleMemPlacement == RAM) 
+        if (styleMemPlacement == SmoothProgressMem::InRAM)
         {
             makeCharMask(t, xMask, mask);
         }
-        else // in FLASH
+        else // in FLASH: copy both masks to RAM first
         {
             uint8_t tao[2][barstyle::CharPatRows];
-            memcpy_P(tao, xMask, barstyle::CharPatRows << 1);
+            memcpy_P(tao, xMask, sizeof(tao));
             makeCharMask(t, tao, mask);
         }
         disp.createChar(udChr, t);
@@ -237,287 +269,339 @@ public:
 
 protected:
     /// <summary>
-    /// Prepares the bitmap for making the user defined character
+    /// Builds the bitmap of a partially filled character:
+    ///   pixel = (filled AND inside-the-frame) OR frame
     /// </summary>
-    /// <param name="out">pointer to array to hold the output bitmap</param>
-    /// <param name="xMask">pointer to the AND and OR masks defining the style - the bits that always be off (margin) and the bits that will always be on (frame)</param>
-    /// <param name="mask">mask (left filled with 1's) defining how much the character will actually be filled with pixels</param>
+    /// <param name="out">output bitmap, one byte per pixel row (bit 4 = leftmost pixel)</param>
+    /// <param name="xMask">[ANDmask] pixels that may be filled, [ORmask] pixels always on (the frame)</param>
+    /// <param name="mask">fill mask (see makeChar)</param>
     void makeCharMask(uint8_t out[barstyle::CharPatRows], const uint8_t xMask[2][barstyle::CharPatRows], uint8_t mask) const
     {
         if (styleOrientation() == barstyle::Vertical)
         {
+            // vertical: bit i of mask says whether pixel row i is filled
+            // (row 0 is the top row of the character; the bar grows upwards)
             for (byte i = 0; i < barstyle::CharPatRows; i++, mask >>= 1)
             {
-                out[i] = (mask & 1) ? (xMask[0][i] | xMask[1][i]) : xMask[1][i];
+                out[i] = (mask & 1) ? (xMask[barstyle::ANDmask][i] | xMask[barstyle::ORmask][i]) : xMask[barstyle::ORmask][i];
             }
         }
-        else // Horizontal
+        else // Horizontal: the same column mask applies to every pixel row
         {
             for (byte i = 0; i < barstyle::CharPatRows; i++)
             {
-                out[i] = (mask & xMask[0][i]) | xMask[1][i];
+                out[i] = (mask & xMask[barstyle::ANDmask][i]) | xMask[barstyle::ORmask][i];
             }
         }
     }
 
     /// <summary>
-    /// Creates a user defined character in the CGRAM of the LCD display 
-    /// using the bitmap stored in bitMask argument
+    /// Creates a user defined character in the CGRAM of the LCD display from a ready bitmap
     /// </summary>
-    /// <param name="udChr">character code position 0-7</param>
-    /// <param name="bitMask">pointer to the array holding the bitmap of the character</param>
+    /// <param name="udChr">character code (CGRAM slot) 0..7</param>
+    /// <param name="bitMask">8-byte bitmap of the character (in RAM or FLASH, as the style)</param>
     void createChar(byte udChr, const uint8_t bitMask[barstyle::CharPatRows]) const
     {
-        if (styleMemPlacement == RAM)
+        if (styleMemPlacement == SmoothProgressMem::InRAM)
         {
             disp.createChar(udChr, const_cast<uint8_t*>(bitMask));
         }
         else // in FLASH
         {
             uint8_t ta[barstyle::CharPatRows];
-            memcpy_P(ta, bitMask, barstyle::CharPatRows);
+            memcpy_P(ta, bitMask, sizeof(ta));
             disp.createChar(udChr, ta);
         }
     }
 
     /// <summary>
-    /// Creates a user defined character in the CGRAM of the LCD display 
-    /// using the bitmaps stored in xMask argument
+    /// Creates a completely filled user defined character: ANDmask | ORmask
     /// </summary>
-    /// <param name="udChr">character code position 0-7</param>
-    /// <param name="xMask">2x8 matrix holding the bitmaps (AND and OR mask) that are OR-ed together to get the character bitmap</param>
+    /// <param name="udChr">character code (CGRAM slot) 0..7</param>
+    /// <param name="xMask">AND and OR masks of the style (in RAM or FLASH, as the style)</param>
     void createChar(byte udChr, const uint8_t xMask[2][barstyle::CharPatRows]) const
     {
-        if (styleMemPlacement == RAM)
+        uint8_t tao[2][barstyle::CharPatRows];
+        if (styleMemPlacement == SmoothProgressMem::InRAM)
         {
-            uint8_t t[barstyle::CharPatRows];
-            for (byte i = 0; i < barstyle::CharPatRows; i++)
-            {
-                t[i] = xMask[0][i] | xMask[1][i];
-            }
-            disp.createChar(udChr, t);
+            memcpy(tao, xMask, sizeof(tao));
         }
         else // in FLASH
         {
-            uint8_t tao[2][barstyle::CharPatRows];
-            memcpy_P(tao, xMask, barstyle::CharPatRows << 1);
-            for (byte i = 0; i < barstyle::CharPatRows; i++)
-            {
-                tao[0][i] |= tao[1][i];
-            }
-            disp.createChar(udChr, tao[0]);
+            memcpy_P(tao, xMask, sizeof(tao));
         }
+        for (byte i = 0; i < barstyle::CharPatRows; i++)
+        {
+            tao[barstyle::ANDmask][i] |= tao[barstyle::ORmask][i];
+        }
+        disp.createChar(udChr, tao[barstyle::ANDmask]);
     }
 
-    DISP & disp; // pointer to the display object
-    const barstyle* barStyle; // pointer to the bar style struct
-    MemoryType styleMemPlacement; // where the bitmaps defining the style (barstyle*) are stored, RAM or FLASH
+    LcdT & disp;                                    // the LCD display object
+    const barstyle* barStyle;                       // the bar style (address in RAM or in FLASH)
+    SmoothProgressMem::MemoryType styleMemPlacement; // where *barStyle is stored
 };
 
 /// <summary>
-/// Class defining the position and the size of the progress bar on the display 
+/// Position and size of a progress bar on the display
 /// </summary>
 class BarPos
 {
 public:
+    enum Limits : byte
+    {
+        EdgeChars = 2,   // every bar has a begin and an end character
+        MinLength = 2,   // shortest possible bar, in characters
+        MaxLength = 63,  // longest possible bar, in characters (6-bit field)
+        MaxColumn = 63,  // highest column (6-bit field)
+        MaxRow    = 3,   // highest row (2-bit field), i.e. up to 4-line displays
+        MaxBars   = 4    // bars per display, ids 0..3
+    };
+
     /// <summary>
-    /// Constructs the BarPos object representing the position and the size of the progress bar on the display 
+    /// Constructs the position/size of a progress bar
     /// </summary>
-    /// <param name="_len">length of the progress bar in characters</param>
-    /// <param name="_row">the row in which the progress bar starts</param>
-    /// <param name="_col">the column in which the progress bar starts</param>
-    /// <param name="_id">id of the progress bar 0-4 (as at most 4 can be supported simultaneously)</param>
-    BarPos(byte _len, byte _col, byte _row, byte _id = 0)
-        : par(ProgBarPar{ _col, _row, _len, _id }) { }
- 
+    /// <param name="length">length in characters, 2..63 (clamped to this range)</param>
+    /// <param name="col">column of the first character, 0..63</param>
+    /// <param name="row">row of the first character, 0..3</param>
+    /// <param name="id">bar id 0..3 (selects the CGRAM slot 4+id)</param>
+    BarPos(byte length, byte col, byte row, byte id = 0)
+        : par(ProgBarPar{ col, row, clampLength(length), id }) { }
+
     /// <summary>
     /// Sets the length of the progress bar
     /// </summary>
-    /// <param name="_len">length of the progress bar in characters</param>
-    inline void setLength(int _len) // in characters 
+    /// <param name="length">length in characters, clamped to 2..63</param>
+    inline void setLength(int length)
     {
-        par.len = _len;
+        par.len = clampLength(length);
     }
 
     /// <summary>
-    /// Gets the length of the progress bar (in characters)
+    /// Gets the length of the progress bar
     /// </summary>
     /// <returns>the length of the progress bar in characters</returns>
-    inline int getLength() const 
+    inline int getLength() const
     {
         return par.len;
     }
 
     /// <summary>
-    /// Sets the position of the progress bar on the display
-    /// the row and the column represents the position of the start character of the progress bar 
-    /// (leftmost of the horizontal progress bar and the bottom one on a vertical progress bar)
+    /// Moves the progress bar. (col,row) is the position of its FIRST character: the leftmost one of
+    /// a horizontal bar, the BOTTOM one of a vertical bar. The bar is drawn there on the next showProgress
+    /// call; the old position is not erased (use lcd.clear() or print spaces over it).
     /// </summary>
-    /// <param name="_row">the row in which the progress bar starts</param>
-    /// <param name="_col">the column in which the progress bar starts</param>
-    inline void setPosition(byte _col, byte _row)
+    /// <param name="col">column 0..63</param>
+    /// <param name="row">row 0..3</param>
+    inline void setPosition(byte col, byte row)
     {
-        par.col = _col;
-        par.row = _row;
+        par.col = col;
+        par.row = row;
     }
 
-    /// <summary>
-    /// Returns the position of the progress bar on the display
-    /// </summary>
-    /// <returns>the column of the progress bar</returns>
-    inline uint8_t col() const 
+    /// <returns>the column of the first character of the bar</returns>
+    inline uint8_t col() const
     {
         return par.col;
     }
 
-    /// <summary>
-    /// Returns the position of the progress bar on the display
-    /// </summary>
-    /// <returns>the row of the progress bar</returns>
+    /// <returns>the row of the first character of the bar</returns>
     inline uint8_t row() const
     {
         return par.row;
     }
 
+    /// <returns>the id (0..3) of the bar</returns>
+    inline uint8_t id() const
+    {
+        return par.id;
+    }
+
 protected:
+    static byte clampLength(int length)
+    {
+        return length < MinLength ? (byte)MinLength : (length > MaxLength ? (byte)MaxLength : (byte)length);
+    }
+
+    // packed into 2 bytes; out-of-range values are truncated by the bit widths
     struct ProgBarPar
     {
-        byte col : 6; // column position of the progress bar
-        byte row : 2; // row position of the progress bar
-        byte len : 6; // progress bar length in characters
-        const byte id  : 2; // progress bar number 0-3 
+        byte col : 6; // column of the first character, 0..63
+        byte row : 2; // row of the first character, 0..3
+        byte len : 6; // length in characters, 2..63
+        const byte id : 2; // bar id, 0..3
     } par;
 };
 
 /// <summary>
-/// Class representing a smooth progress bar
+/// A smooth progress bar. Usually used through the typedef `SmoothProgressBar`.
 /// </summary>
-/// <typeparam name="DISP">BarDisplay class</typeparam>
-template < class DISP >
+/// <typeparam name="BarDisplayT">the BarDisplay class of the display it is drawn on</typeparam>
+template < class BarDisplayT >
 class ProgressBar : public BarPos
 {
-private:
-    ProgressBar(byte _len, byte _col, byte _row, byte _id = 0)
-        : BarPos(_len, _col, _row, _id) { }
-
 public:
     /// <summary>
-    /// Creates horizontal ProgressBar object
+    /// Creates a progress bar (nothing is drawn until showProgress/showProgressPct is called)
     /// </summary>
-    /// <typeparam name="DISP">the display on which it will be shown</typeparam>
-    /// <typeparam name="len">the length of the progress bar in characters, has to be 2 or more</typeparam>
-    /// <typeparam name="row">position: the row of the start end of the progress bar</typeparam>
-    /// <typeparam name="col">position: the column of the start end of the progress bar</typeparam>
-    /// <typeparam name="id">the id of the progress bar (4 supported: 0-3)</typeparam>
-    ProgressBar(DISP& disp, byte _width, byte _col, byte _row, byte _pbn = 0)
-        : BarPos(_width, _col, _row, _pbn), barDisp(disp) { }
+    /// <param name="disp">the BarDisplay (LCD) object the bar is drawn on</param>
+    /// <param name="length">length in characters, 2..63 (clamped). Horizontal: width; vertical: height</param>
+    /// <param name="col">column of the FIRST character, 0-based (same order as lcd.setCursor(col, row))</param>
+    /// <param name="row">row of the FIRST character, 0..3. For a vertical bar this is the BOTTOM row,
+    ///                   so it must be at least length-1, or the bar runs off the top of the screen</param>
+    /// <param name="id">0..3. Every bar on the same display needs its own id; bars sharing an id
+    ///                  overwrite each other's partially filled character</param>
+    ProgressBar(BarDisplayT& disp, byte length, byte col, byte row, byte id = 0)
+        : BarPos(length, col, row, id), barDisp(disp) { }
 
     /// <summary>
-    /// Returns the size of the progress bar in pixels (height for vertical, width for horizontal)
+    /// Number of pixels that can be filled: the largest value accepted by showProgress().
+    /// Horizontal: length*5 pixel columns, vertical: length*8 pixel rows, minus the frame/margin offsets of the style.
     /// </summary>
-    /// <returns>the size of the progress bar in pixels (to be filled - without the possible frame and he margin)</returns>
+    /// <returns>the size of the fillable area in pixels</returns>
     unsigned int size() const
     {
-        const barstyle::bspar & barStylePar = barDisp.stylePar();
+        const barstyle::bspar barStylePar = barDisp.stylePar();
         return par.len * (barStylePar.dir ? barstyle::CharPatRows : barstyle::CharPatCols) - barStylePar.startOffset - barStylePar.endOffset;
     }
 
     /// <summary>
-    /// Draws the progress bar on the LCD display
+    /// Draws the bar filled with `val` pixels (left to right, or bottom to top for vertical bars)
     /// </summary>
-    /// <param name="val">at what extent it is filled (left to right) in pixels : 0 to (including) size() </param>
-    /// <remarks>The progress bar is "drawn" printing over all the characters occupied by the progress bar on every call< / remarks>
+    /// <param name="val">filled pixels, 0..size(); values outside this range are clamped</param>
+    /// <remarks>Redraws all characters of the bar on every call</remarks>
     void showProgress(int val)
     {
-        //const barstyle::bspar& barStylePar = barDisp.stylePar();
-        //showProg(val + barStylePar.startOffset, par.id);
+        const int maxVal = (int)size();
+        if (val < 0) val = 0;
+        if (val > maxVal) val = maxVal;
         showProg(val + barDisp.styleStartOffset(), par.id);
     }
 
     /// <summary>
-    /// Draws the progress bar on the LCD display
+    /// Draws the bar filled to `pct` percent
     /// </summary>
-    /// <param name="val">at what extent it is filled (left to right) in percents : 0 to 100 </param>
-    /// <remarks>The progress bar is "drawn" printing over all the characters occupied by the progress bar on every call< / remarks>
-    void showProgressPct(int val) { showProgress((val * size()) / 100); }
+    /// <param name="pct">0..100; values outside this range are clamped</param>
+    /// <remarks>Redraws all characters of the bar on every call</remarks>
+    void showProgressPct(int pct)
+    {
+        if (pct < 0) pct = 0;
+        if (pct > 100) pct = 100;
+        showProgress((int)(((long)pct * size()) / 100)); // long: avoids 16-bit overflow on AVR
+    }
+
+    /// <summary>
+    /// Draws the bar for a value in any range, e.g. showProgressRange(analogRead(A0), 0, 1023).
+    /// minVal shows an empty bar, maxVal a full one; a reversed range (minVal > maxVal) works too.
+    /// </summary>
+    /// <param name="value">the value to show; clamped to the range</param>
+    /// <param name="minVal">value shown as an empty bar</param>
+    /// <param name="maxVal">value shown as a full bar</param>
+    void showProgressRange(long value, long minVal, long maxVal)
+    {
+        long long span = (long long)maxVal - minVal;
+        long long pos = (long long)value - minVal;
+        if (span == 0)
+            return;
+        if (span < 0) // reversed range
+        {
+            span = -span;
+            pos = -pos;
+        }
+        if (pos < 0) pos = 0;
+        if (pos > span) pos = span;
+        showProgress((int)((pos * size()) / span));
+    }
 
 protected:
     /// <summary>
-    /// Draws the horizontal progress bar on the LCD display
+    /// Draws the bar on the LCD:  [begin][full ... full][partial][blank ... blank][end]
     /// </summary>
-    /// <param name="val">at what extent it is filled in pixels</param>
-    /// <param name="n">the id of the progress bar : 0-3</param>
-    void showProg(int val, byte n)
+    /// <param name="val">filled pixels counted from the outer edge of the frame (i.e. including startOffset)</param>
+    /// <param name="id">the id of the progress bar 0..3, selects CGRAM slot ProgBarCharPartial+id</param>
+    void showProg(int val, byte id)
     {
-        const barstyle::bspar& barStylePar = barDisp.stylePar();
-        const byte cellDim = barStylePar.dir ? barstyle::CharPatRows : barstyle::CharPatCols;
+        const barstyle::bspar barStylePar = barDisp.stylePar();
+        const bool vertical = barStylePar.dir;
+        // pixels per character along the bar: 5 columns horizontally, 8 rows vertically
+        const byte cellDim = vertical ? barstyle::CharPatRows : barstyle::CharPatCols;
+        const byte partialChar = BarDisplayT::ProgBarCharPartial + id;
+        const int len = par.len;
+
+        // rem = pixels still EMPTY in the character currently being filled (1..cellDim).
+        // mask = AllCols << rem keeps only the (cellDim - rem) leftmost pixel columns (bit 4 is the
+        // leftmost pixel; bits shifted beyond bit 4 are dropped by the 5-bit AND masks).
+        // Vertically the same shift selects rows, which makeCharMask() reads LSB first.
         const byte rem = (cellDim - (val % cellDim));
-        uint8_t mask = barStylePar.dir ?
-            (barstyle::AllRows << rem) :
-            ((barstyle::AllCols << rem));
-        byte full = min(max(0, val / cellDim - 1), par.len - 2);
-        const byte partial = (val > cellDim && val < (par.len - 1) * cellDim);
-        byte blank = max(0, par.len - full - 2 - partial);
-        
-        // determine and prepare the user defined characters
-        if (val < cellDim) // still filling the first block, create and use the middle char
+        uint8_t mask = vertical ? (barstyle::AllRows << rem) : (barstyle::AllCols << rem);
+
+        // middle characters (between the begin and end characters): full / partial / blank
+        int fullCnt = val / cellDim - 1;                     // -1: the begin character comes first
+        if (fullCnt < 0) fullCnt = 0;
+        if (fullCnt > len - EdgeChars) fullCnt = len - EdgeChars;
+        const bool partial = (val > cellDim && val < (len - 1) * cellDim); // growing edge in the middle
+        int blankCnt = len - EdgeChars - fullCnt - (partial ? 1 : 0);
+        if (blankCnt < 0) blankCnt = 0;
+
+        // Prepare the partial character. The growing edge can be in the begin character, in the
+        // middle, or in the end character, and each case uses that part's masks.
+        if (val < cellDim) // still filling the begin character
         {
-            barDisp.makeChar(DISP::ProgBarCharPartial + n, barDisp.getStyle().startMask, mask);
+            barDisp.makeChar(partialChar, barDisp.getStyle().startMask, mask);
         }
         if (partial)
         {
-            barDisp.makeChar(DISP::ProgBarCharPartial + n, barDisp.getStyle().middleMask, mask);
+            barDisp.makeChar(partialChar, barDisp.getStyle().middleMask, mask);
         }
-        if (val > (par.len - 1) * cellDim) // last block partially (or fully) filled, create and use the middle char
+        if (val > (len - 1) * cellDim) // filling the end character
         {
-            if (val >= par.len * cellDim) // special case val == size() - last block completely full
+            if (val >= len * cellDim) // completely full (rem would be cellDim, i.e. empty)
             {
-                mask = (barStylePar.dir ? barstyle::AllRows : barstyle::AllCols);
+                mask = vertical ? barstyle::AllRows : barstyle::AllCols;
             }
-            barDisp.makeChar(DISP::ProgBarCharPartial + n, barDisp.getStyle().endMask, mask);
+            barDisp.makeChar(partialChar, barDisp.getStyle().endMask, mask);
         }
 
-        barDisp.display().setCursor(par.col, par.row);
-        barDisp.display().write((val < cellDim) ? (DISP::ProgBarCharPartial + n) : DISP::ProgBarCharBegin);
-
-        // show on the display 
+        // Draw. Horizontal bars rely on the LCD advancing the cursor after each write;
+        // vertical bars move the cursor one row up (--crow) before each character.
+        auto& lcd = barDisp.display();
         byte crow = par.row;
-        while (full--)
+        lcd.setCursor(par.col, crow);
+        lcd.write((val < cellDim) ? partialChar : (byte)BarDisplayT::ProgBarCharBegin);
+
+        while (fullCnt-- > 0)
         {
-            if (barStylePar.dir)
-            {
-                barDisp.display().setCursor(par.col, --crow);
-            }
-            barDisp.display().write(DISP::ProgBarCharFull);
+            if (vertical)
+                lcd.setCursor(par.col, --crow);
+            lcd.write((byte)BarDisplayT::ProgBarCharFull);
         }
         if (partial)
         {
-            if (barStylePar.dir)
-            {
-                barDisp.display().setCursor(par.col, --crow);
-            }
-            barDisp.display().write(DISP::ProgBarCharPartial + n);
+            if (vertical)
+                lcd.setCursor(par.col, --crow);
+            lcd.write(partialChar);
         }
-        while (blank--)
+        while (blankCnt-- > 0)
         {
-            if (barStylePar.dir)
-            {
-                barDisp.display().setCursor(par.col, --crow);
-            }
-            barDisp.display().write(DISP::ProgBarCharBlank);
+            if (vertical)
+                lcd.setCursor(par.col, --crow);
+            lcd.write((byte)BarDisplayT::ProgBarCharBlank);
         }
-        if (barStylePar.dir)
-        {
-            barDisp.display().setCursor(par.col, --crow);
-        }
-        barDisp.display().write((val > (par.len - 1) * cellDim) ? (DISP::ProgBarCharPartial + n) : DISP::ProgBarCharEnd);
+        if (vertical)
+            lcd.setCursor(par.col, --crow);
+        lcd.write((val > (len - 1) * cellDim) ? partialChar : (byte)BarDisplayT::ProgBarCharEnd);
     }
-    
-    //data
-    const DISP& barDisp; // reference to the display wrapper object
+
+    const BarDisplayT& barDisp; // the display/style the bar is drawn on
 };
 
-typedef BarDisplay < LCD_OBJ > LCD;
-typedef ProgressBar < BarDisplay < LCD_OBJ > > SmoothProgressBar;
+// Convenience names for the auto-detected LCD library (see LCD_OBJ above).
+typedef BarDisplay < LCD_OBJ > SmoothProgressDisplay;
+typedef ProgressBar < SmoothProgressDisplay > SmoothProgressBar;
+#ifndef SMOOTH_PROGRESS_NO_LEGACY_NAMES
+// `LCD` is the name used in all examples. Define SMOOTH_PROGRESS_NO_LEGACY_NAMES and use
+// SmoothProgressDisplay instead if another library also defines `LCD` (e.g. New LiquidCrystal).
+typedef SmoothProgressDisplay LCD;
+#endif
 
 #endif // SMOOTH_PROGRESS_H

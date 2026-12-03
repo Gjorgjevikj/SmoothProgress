@@ -8,7 +8,12 @@
 // Defines a vertical smooth progress bar in square frame
 // 1 pixel frame, 1 pixel margin to frame, square edges
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyleV1);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_V_1_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyleV1));
 
 #if (defined BAR_STYLE_V_1_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle

@@ -5,10 +5,15 @@
 // to be used with SmoothProgress library
 // https://github.com/Gjorgjevikj/SmoothProgress.git
 // 
-// smooth progressbar in square frame
-// 1 pixel frame, 1 pixel margine to frame, square edges
+// smooth progress bar in square frame
+// 1 pixel frame, 1 pixel margin to frame, square edges
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyle1);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_1_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyle1));
 
 #if (defined BAR_STYLE_1_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle

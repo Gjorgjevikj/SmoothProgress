@@ -6,8 +6,9 @@
 // to be used with SmoothProgress library
 // https://github.com/Gjorgjevikj/SmoothProgress.git
 
-// some utility functions ...
-// creates bit-mask with N LSB bits set to 1 
+#include <Arduino.h> // byte, uint8_t, PROGMEM, memcpy_P
+
+// MaskLSBs<N>() is a compile-time bit-mask with the N lowest bits set, e.g. MaskLSBs<5>() == 0b11111
 template <uint8_t N>
 constexpr uint8_t MaskLSBs()
 {
@@ -27,34 +28,51 @@ constexpr uint8_t MaskLSBs<1>()
 }
 
 /// <summary>
-/// Structure holding the bit-masks and other data used for drawing the edges of the progress bar that define the appearance (style) of the progress bar
-/// startMask[2][CharPatRows] - AND and OR mask for the first (beginning) character of the progress bar
-/// endMask[2][CharPatRows] - AND and OR mask for the last (ending) character of the progress bar
-/// middleMask[2][CharPatRows] - AND and OR mask for the advancing (partially filled) character of the progress bar
-/// the AND mask defines which pixels to be left on when filling the progress bar (and which should always be off - defining the margin to the frame)
-/// the OR mask defines which pixels will always be on - defining the frame of the progress bar
-/// startOffset - defines where the filling of the progress bar actually starts (regarding the frame and the margin of the style)
-/// endOffset - defines where the filling of the progress bar ends (regarding the frame and the margin of the style)
+/// The look (style) of a progress bar: 49 bytes, in RAM or in FLASH (PROGMEM).
+///
+/// A bar is drawn from three kinds of characters: the start (begin) character, the middle
+/// characters and the end character. Each kind has two 8-row bitmaps (one byte per pixel row,
+/// bit 4 = leftmost pixel, bit 0 = rightmost pixel):
+///   [ANDmask] pixels that MAY be lit when that part of the bar is filled (the inside of the bar);
+///             pixels that are 0 here stay dark, which leaves a margin inside the frame
+///   [ORmask]  pixels that are ALWAYS lit, filled or not (the frame)
+/// A displayed pixel is:  (filled AND ANDmask) OR ORmask
+///
+/// Example: middle character of BarStyle1 (square frame, 1 pixel margin):
+/// ```
+///      ANDmask   ORmask    empty     full
+///      .....     #####     #####     #####
+///      .....     .....     .....     .....
+///      #####     .....     .....     #####
+///      #####  +  .....  -> .....  or #####
+///      #####     .....     .....     #####
+///      #####     .....     .....     #####
+///      .....     .....     .....     .....
+///      .....     #####     #####     #####
+/// ```
+///
+/// stylePar.startOffset / endOffset: pixels (0..7) at the start / end of the bar that are frame or
+///   margin and can never be filled. They are subtracted from the bar's size().
+/// stylePar.dir: Horizontal (0) or Vertical (1).
+///
+/// Online editors for drawing the bitmaps:
+///   https://tusindfryd.github.io/screenduino/  and  https://maxpromer.github.io/LCD-Character-Creator/
 /// </summary>
 struct barstyle
 {
-    enum dotMatrixDim : byte { CharPatRows = 8, CharPatCols = 5 };
+    enum dotMatrixDim : byte { CharPatRows = 8, CharPatCols = 5 };  // pixels in one LCD character
     enum bitMasks : byte { AllRows = MaskLSBs<CharPatRows>(), AllCols = MaskLSBs<CharPatCols>() };
-    enum andOrMaskIndex : byte { ANDmask, ORmask };
-    enum orientation : byte { Horizontal, Vertical }; // Progress bar orientation 
-    uint8_t startMask[2][CharPatRows];  // Left/Bottom-AND+OR mask
-    uint8_t endMask[2][CharPatRows];    // Right/Top-AND+OR mask
-    uint8_t middleMask[2][CharPatRows]; // Middle-AND+OR mask
-    struct bspar // where the filling of the progress bar actually starts/ends considering that some pixels are taken for the frame
+    enum andOrMaskIndex : byte { ANDmask, ORmask };                 // first index of the mask arrays
+    enum orientation : byte { Horizontal, Vertical };               // values of stylePar.dir
+    uint8_t startMask[2][CharPatRows];  // first character: left (horizontal) / bottom (vertical)
+    uint8_t endMask[2][CharPatRows];    // last character: right (horizontal) / top (vertical)
+    uint8_t middleMask[2][CharPatRows]; // all characters in between
+    struct bspar
     {
-        unsigned char startOffset : 3;
-        unsigned char endOffset : 3;
-        unsigned char dir : 2; //  used for orientation (possibly direction ...)
+        unsigned char startOffset : 3;  // unfillable pixels at the start, 0..7
+        unsigned char endOffset : 3;    // unfillable pixels at the end, 0..7
+        unsigned char dir : 2;          // barstyle::Horizontal or barstyle::Vertical
     } stylePar;
 };
-
-// character creator - https://tusindfryd.github.io/screenduino/
-// another character creator - https://maxpromer.github.io/LCD-Character-Creator/
-
 
 #endif //BAR_STYLE_STRUCT

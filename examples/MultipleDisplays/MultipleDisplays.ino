@@ -1,7 +1,7 @@
 /**
  * @file basic.ino
  * @ingroup examples
- * @brief Basic library usage example
+ * @brief Progress bars on three LCD displays at once, each with its own style (advanced, uses the hd44780 library)
  *
  * This example shows how to display multiple smooth progress bar on several LCD displays simultaneously 
  */

@@ -12,13 +12,13 @@
  //First include the Liquid Crystal library <LiquidCrystal.h> or <LiquidCrystal_I2C.h>  
 #include <LiquidCrystal_I2C.h> 
 
-// than include the Smooth progress bars library
+// then include the Smooth progress bars library
 #include <SmoothProgress.h>
 
 // SmoothProgress supports different styles, each stored in separate .h file that should be included next
 // Include the style for basic horizontal battery bar BarStyleBat.h
 // To use the flash (program) memory (a.k.a. PROGMEM) for storing the masks that define the style of the progress bar 
-// (and save some RAM memory) insert #define BAR_STYLE_<#>_IN_PROGMEM before including the corresponding header with the style
+// (and save some RAM memory) insert #define BAR_STYLE_<name>_IN_PROGMEM (one style, the exact name is in the style header) or #define BAR_STYLES_IN_PROGMEM (all styles) before including the style header(s)
 // Do not forget to use the wrapper when passing the style structure to barstyle (LCD) constructor
 #define BAR_STYLES_IN_PROGMEM
 #include <BarStyleBAT.h>

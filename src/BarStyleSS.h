@@ -8,7 +8,12 @@
 // Defines a smooth horizontal progress bar representing a signal strength 
 // for fixed 3 characters length no frame, no margin, no offsets 
 
-#include <barstyle.h>
+#include "barstyle.h"
+
+// Usage:  LCD barDisplay(lcd, barStyleSS);
+// To keep this style in FLASH (saves 49 bytes of RAM): put  #define BAR_STYLE_SS_IN_PROGMEM  (this style only)
+// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:
+//          LCD barDisplay(lcd, inPROGMEM(barStyleSS));
 
 #if (defined BAR_STYLE_SS_IN_PROGMEM) || (defined BAR_STYLES_IN_PROGMEM)
 static const PROGMEM struct barstyle
@@ -77,7 +82,7 @@ barStyleSS = {
             0b00000,
             0b00000},
     },
-    0, // BootmOffset
+    0, // BottomOffset
     0, // TopOffset
     0  // direction...
 };

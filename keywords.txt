@@ -6,18 +6,18 @@
 #######################################
 barstyle	KEYWORD1
 bspar	KEYWORD1
-__FlashBarStyleHelper	KEYWORD1
 BarDisplay	KEYWORD1
 MemoryType	KEYWORD1
 BarPos	KEYWORD1
 ProgressBar	KEYWORD1
-BarDisplay	KEYWORD1
-ProgressBar	KEYWORD1
+LCD	KEYWORD1
+SmoothProgressDisplay	KEYWORD1
+SmoothProgressBar	KEYWORD1
+SmoothProgressMem	KEYWORD1
 
 #######################################
 # Methods and Functions (KEYWORD2)
 #######################################
-FBS	KEYWORD2
 inPROGMEM	KEYWORD2
 display	KEYWORD2
 getStyle	KEYWORD2
@@ -33,18 +33,24 @@ getLength	KEYWORD2
 setPosition	KEYWORD2
 col	KEYWORD2
 row	KEYWORD2
+id	KEYWORD2
 size	KEYWORD2
 showProgress	KEYWORD2
 showProgressPct	KEYWORD2
+showProgressRange	KEYWORD2
 
 ######################################
 # Constants (LITERAL1)
 ######################################
 RAM	LITERAL1
 FLASH	LITERAL1
+InRAM	LITERAL1
+InFLASH	LITERAL1
 CharPatRows	LITERAL1
 CharPatCols	LITERAL1
 ANDmask	LITERAL1
 ORmask	LITERAL1
 Horizontal	LITERAL1
 Vertical	LITERAL1
+BAR_STYLES_IN_PROGMEM	LITERAL1
+SMOOTH_PROGRESS_NO_LEGACY_NAMES	LITERAL1

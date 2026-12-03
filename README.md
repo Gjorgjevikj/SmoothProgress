@@ -2,167 +2,225 @@
 
 ![SmoothProgress LCD Graph](extras/SmoothProgressLogoS.png)
 
-Library for displaying smooth progress bars on the character based LCD displays for Arduino
+Smooth, pixel-by-pixel progress bars for character LCD displays (16x2, 20x4, ...) on Arduino.
 
-SmoothProgress is a library for displaying horizontal or vertical progress bars on a character based LCDs like Hitachi HD44780 16x2 or 20x4.
-Relies on the underlaying [LiquidCrystal](https://www.arduino.cc/en/Reference/LiquidCrystal), [LiquidCrystal_I2C](https://www.arduino.cc/reference/en/libraries/liquidcrystal-i2c/) library (and should work on any platform that supports this library or similar).
-The length and the position of the progress bar can be configured. 
+A normal character LCD can only show whole characters, so a plain progress bar jumps in steps of one character. SmoothProgress uses the display's custom characters so the bar grows **one pixel column at a time** (one pixel row for vertical bars).
 
-The library utilizes the user definable characters of the character LCD display and can display up to 4 independent horizontal or vertical smooth progress bars simultaneously. The progress bars can be drawn using different visual styles (distributed with the library as separate .h files or the user can define its own style). The styles are defined by bit-masks and additional data in the struct **barstyle** (49 bytes) that can be stored in SRAM or in flash (PROGMEM).
-The library also supports progress bars on multiple connected LCD displays - each display with possibly different progress bar style, 4 progress bars per display.
+- Horizontal and vertical bars
+- Up to 4 independent bars per display
+- 14 ready-made styles (frames, rounded ends, battery, thermometer, signal strength), or design your own
+- Works with `LiquidCrystal`, `LiquidCrystal_I2C`, `hd44780` and most other HD44780 LCD libraries
+- Works with several displays at once, each with its own style
 
-# Connections
-All interfacing to the lcd is handled by the built in Arduino `LiquidCrystal`, `LiquidCrystal_I2C`, `hd44780` or simmilar library, meaning that the `SmoothProgress` library has no extra requirements on top of the mentioned libraries for how the display is connected. `SmoothProgress` should work with almost any library for the character LCD displays based on the Hitachi HD44780 or compatible controllers that implements write(uint8_t), setCursor(uint8_t, uint8_t) and createChar(uint8_t, uint8_t[]) methods. Just include SmoothProgress.h **after** including the LiquidCrystal library.
+![ProgressBar1](extras/spb2s1.png) ![ProgressBar4](extras/spb2s4.png) ![ProgressBat](extras/BatteryGauge_6.jpg)
 
-# Getting started
-## Installing the library
-Search for SmoothProgress in the libraries manager or copy this folder into the Arduino library folder. You may want to restart the Arduino IDE if you are using it to get syntax highlighting to update.
+## Contents
+- [Installation](#installation)
+- [Wiring](#wiring)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Choosing a style](#choosing-a-style)
+- [API summary](#api-summary)
+- [Saving RAM: styles in flash](#saving-ram-styles-in-flash)
+- [Troubleshooting](#troubleshooting)
+- [Examples](#examples)
+- [Limitations](#limitations)
 
-## Including in your sketch
-Add these lines to the top of your sketch:
-First include the LiquidCrystal library <LiquidCrystal.h> or <LiquidCrystal_I2C.h> (dependig on how your LCD is connected). 
+## Installation
 
-```c++
-// Libraries to include
-//#include <LiquidCrystal_I2C.h> 
-#include <LiquidCrystal.h> 
-```
+1. In the Arduino IDE open **Tools → Manage Libraries...**, search for **SmoothProgress** and click **Install**.
+2. Also install a library for your LCD (SmoothProgress draws through it):
+   - LCD with a small **I2C backpack** board on the back (4 wires): install **LiquidCrystal I2C** (by Frank de Brabander).
+   - LCD wired **directly** (6+ wires): use **LiquidCrystal**, which comes with the Arduino IDE.
 
-After that include the SmoothProgress library
-```c++
-#include <SmoothProgress.h>
-```
+Manual installation: copy this folder into `Documents/Arduino/libraries/` and restart the IDE.
 
-## Progress bar styles
-SmoothProgress library supports displaying the progress bars using different visual styles. Several styles are supplied with the library as separate .h files.
-In order to display the smooth progress bar an appropriate style must be defined for the progress bar. 
-The library is accompanied with a collection of several different progress bar styles - just include the appropriate header file <BarStyleXX.h> and configure the BarDisplay object. The bitmasks can be stored in memory or in flash (PROGMEM) to save space.
-The heared file(s) with the definition of the style(s) to be used with the progress bars should be included next.
-For examle to use a style for horizontal progress bar as a square frame with 1 pixel margin BarStyle1.h should be included
+## Wiring
 
-```c++
-#include <BarStyle1.h>
-```
+SmoothProgress has no wiring of its own. Connect the LCD the way your LCD library expects.
 
-## LCD display object
-Next define the  object for the LCD display as usual (or as recommended for the used liquid crystal library depending on how it is connected)
-For example:
+**I2C backpack** (most common):
 
-```c++
-const int rs = 12, en = 11, d4 = 5, d5 = 4, d6 = 3, d7 = 2;
-LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
-```
+| LCD backpack | Uno / Nano | Mega | ESP8266 (NodeMCU) | ESP32 |
+|---|---|---|---|---|
+| SDA | A4 | 20 | D2 (GPIO4) | GPIO21 |
+| SCL | A5 | 21 | D1 (GPIO5) | GPIO22 |
+| VCC | 5V | 5V | see note | see note |
+| GND | GND | GND | GND | GND |
 
-or
+The usual I2C address is `0x27`, sometimes `0x3F`.
 
-```c++
-LiquidCrystal_I2C lcd(0x27, 16, 2);  
-```
+> **3.3 V boards (ESP8266, ESP32):** most 1602/2004 LCDs are 5 V parts. Power them from 5 V and use a level shifter on SDA/SCL, or buy a 3.3 V LCD.
 
-if you use a LCD display with an I2C extender board.
+**Direct (parallel, 4-bit) wiring**, as used in the `BasicProgress` example: RS→12, E→11, D4→5, D5→4, D6→3, D7→2, RW→GND, a 10 kΩ potentiometer on V0 for contrast, and a 220 Ω resistor for the backlight. See the [Arduino LCD guide](https://docs.arduino.cc/learn/electronics/lcd-displays).
 
-## LCD **display object** to progress bar **style** association
-The library supports multiple progress bars (up to 4) on a single display.
-The smooth progress bars are "drawn" using the user definable characters that are appropriately programmed with appropriate image to be used in showing the progress.
-Since these displays have only 8 user definable characters, only 4 progress bars can be supported at a time.
+## Quick start
 
-Each progress bar is "drawn" by printing (in general) 5 different user defined characters:
-1. one on the left edge  
-2. one in the middle that is completely full (left of the growing edge) 
-3. the character representing the growing edge that is partially filled
-4. one in the middle that is completely blank (right of the growing edge) 
-5. one on the right edge  
-Except for the character representing the growing edge, the other 4 are common for all progress bars on the display.
-4 common + 4 growing edges (one for each progress bar) = 4 independent progress bars at once.
-The hardware limitation of the character LCD displays dictates that all progress bars on a single display have to share the same style, so the progress bar style is linked to a single LCD display regardless of the number of progress bars (1-4) to be shown.
+This complete sketch (`File → Examples → SmoothProgress → HelloProgress`) shows a bar that follows a potentiometer on A0:
 
-Next we have to create an association  between the LiquidCrystal display and the progress bar style as a separate BarDisplay (LCD) object (dispA in the examle) to be used when creating the  objects representing the smooth progress bars and manipulating their style
+```cpp
+#include <LiquidCrystal_I2C.h>   // 1. the LCD library FIRST
+#include <SmoothProgress.h>      // 2. then SmoothProgress
+#include <BarStyle1.h>           // 3. then a bar style (square frame)
 
-```c++
-LCD dispA(lcd, barStyle1);
-```
+LiquidCrystal_I2C lcd(0x27, 16, 2);              // address 0x27, 16 columns, 2 rows
 
-## Creating the Smooth progress bar objects
+LCD barDisplay(lcd, barStyle1);                  // link the LCD to a style
+SmoothProgressBar bar(barDisplay, 16, 0, 1);     // 16 chars long, column 0, row 1
 
-```c++
-SmoothProgressBar spb1(dispA, 10, 0, 0, 0); // progress bar 10 characters wide, at 0-th row, 0-th column, as progress bar 0
-SmoothProgressBar spb2(dispA, 12, 0, 1, 1); // progress bar 12 characters wide, at 1-th row, 0-th column, as progress bar 1
-```
+void setup() {
+  lcd.init();               // start the LCD first...
+  lcd.backlight();
+  barDisplay.begin();       // ...then load the bar characters into it
+  lcd.clear();
+}
 
-SmoothProgressBar SmootProgBarObj(DisplayAssociationObject, ProgressBarSize, PositionColumn, PositionRow, id_number)
+void loop() {
+  int percent = map(analogRead(A0), 0, 1023, 0, 100);
 
-In the setup() first initialize the LiquidCrystal object as usual when usin a LCD display, and then initialize the association (style to display) object by calling its begin() function
+  lcd.setCursor(0, 0);
+  lcd.print(percent);
+  lcd.print("%   ");
 
-```c++
-void setup()
-{
-    lcd.begin(16, 2); // do the usual lcd initialization for the used liquid crystal library
-...
-    // also initialize the bar_display object (loads the style)
-    dispA.begin();
-...
+  bar.showProgressPct(percent);   // 0..100
+  delay(50);
 }
 ```
 
-## Showing the progress bar
+Using the built-in `LiquidCrystal` (parallel wiring) instead? Change only the LCD lines:
 
-You can show the progress bar calling showProgressPct() and specifying the percentage [0-100] to be filled 
-
-```c++
-spb.showProgressPct(p);
+```cpp
+#include <LiquidCrystal.h>
 ...
-spb.showProgress(i);
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);   // rs, en, d4, d5, d6, d7
+...
+lcd.begin(16, 2);                        // instead of lcd.init() / lcd.backlight()
 ```
 
-or you can use showProgress() method and specifying the absolute number of columns to be filled. 
-The length in pixel columns of the progress bar can be found by calling the size() method.
+**Three rules to remember:**
+1. Include order: **LCD library → `SmoothProgress.h` → `BarStyleXX.h`**.
+2. In `setup()`: start the LCD **first** (`lcd.init()` or `lcd.begin(16, 2)`), **then** call `barDisplay.begin()`.
+3. Every bar on one display needs its own **id** (0..3).
 
-## "Screenshots"
+## How it works
 
-Some examples using the library:
+```
+SmoothProgressBar bar(barDisplay, length, col, row, id);
+                       │          │       │    │    └ 0..3, different for every bar on this LCD (default 0)
+                       │          │       │    └ row of the first character (0 = top row)
+                       │          │       └ column of the first character (0 = leftmost)
+                       │          └ length in characters (2..63)
+                       └ an LCD object: your LCD + a style
+```
 
-![ProgressBar0](extras/spb2s0.png) ![ProgressBar1](extras/spb2s1.png)
+- `col, row` use the same order as `lcd.setCursor(col, row)`. For a **vertical** bar, `row` is the **bottom** character and the bar grows upwards, so `row` must be at least `length - 1`.
+- `LCD` (also available as `SmoothProgressDisplay`) ties one LCD to one style. A display has only **8 custom characters**: 4 are shared by all bars and 1 belongs to each bar. That is why the limit is 4 bars per display, all in the same style.
+- Every bar is drawn as `[begin][full][full][partial][blank][blank][end]`. Only the *partial* character changes shape as the bar grows.
 
-![ProgressBar2](extras/spb2s2.png) ![ProgressBar3](extras/spb2s3.png)
+## Choosing a style
 
-![ProgressBar4](extras/spb2s4.png) ![ProgressBat](extras/BatteryGauge_6.jpg)
+Include one header and pass its variable to `LCD`:
 
-![ProgressV2](extras/v2.png) ![ProgressT4v](extras/T4v.png)
+| Header | Variable | Look | Direction |
+|---|---|---|---|
+| `BarStyle0.h` | `barStyle0` | plain block, no frame | horizontal |
+| `BarStyle1.h` | `barStyle1` | square frame, 1 px margin | horizontal |
+| `BarStyle2.h` | `barStyle2` | plain, rounded ends, no frame | horizontal |
+| `BarStyle3.h` | `barStyle3` | rounded frame, no margin | horizontal |
+| `BarStyle4.h` | `barStyle4` | rounded frame, 1 px margin | horizontal |
+| `BarStyleBAT.h` | `barStyleBat` | battery | horizontal |
+| `BarStyleBat0.h` | `barStyleBat0` | battery (variant) | horizontal |
+| `BarStyleBat1.h` | `barStyleBat1` | battery (variant) | horizontal |
+| `BarStyleSS.h` | `barStyleSS` | signal strength (use length 3) | horizontal |
+| `BarStyleV0.h` | `barStyleV0` | plain block, no frame | vertical |
+| `BarStyleV1.h` | `barStyleV1` | square frame, 1 px margin | vertical |
+| `BarStyleV2.h` | `barStyleV2` | frame with rounded ends | vertical |
+| `BarStyleBatV.h` | `barStyleBatV` | battery | vertical |
+| `BarStyleVT.h` | `barStyleVT` | thermometer | vertical |
 
-![ProgressBat4h](extras/Bat4h.png) ![ProgressBat4v](extras/Bat4v.png)
+You can switch the style at runtime with `barDisplay.setStyle(barStyle2);`. Every bar on that display changes on its next update.
 
-## Examples 
+To design your own style, see the `barstyle` structure in [`src/barstyle.h`](src/barstyle.h) (it has an annotated example) and the `myBarStyle` definition in the `StylesInFlash` example.
 
-The exmaples in the Examples folder - you can see them live in the Wokwi simulator:
+## API summary
 
- - [BasicProgress](https://wokwi.com/projects/340163942547456594)
- - [TwoPB_i2c](https://wokwi.com/projects/340162617844695634)
- - [FourPB](https://wokwi.com/projects/340163248599859794)
- - [StylesInFlash](https://wokwi.com/projects/340162932171080276)
- - [SinglePBudc](https://wokwi.com/projects/340163109423415890)
- - [VericalProgessBar](https://wokwi.com/projects/340162249626747475)
- - [VericalProgessBarTemp](https://wokwi.com/projects/340162445985186388)
- - [BatteryGauge](https://wokwi.com/projects/340161967281930834)
- - [MultipleDisplays](https://wokwi.com/projects/340166928469328468)
+| Call | What it does |
+|---|---|
+| `LCD barDisplay(lcd, barStyle1);` | Link an LCD to a style |
+| `barDisplay.begin();` | Load the bar characters. Call it in `setup()` after the LCD has started |
+| `barDisplay.setStyle(barStyle2);` | Change the style of all bars on this LCD |
+| `SmoothProgressBar bar(barDisplay, length, col, row, id);` | Create a bar (`id` defaults to 0) |
+| `bar.showProgressPct(p);` | Draw the bar at `p` percent (0..100) |
+| `bar.showProgressRange(v, min, max);` | Draw any value, e.g. `bar.showProgressRange(analogRead(A0), 0, 1023)` |
+| `bar.showProgress(px);` | Draw the bar with `px` pixels filled (0..`bar.size()`) |
+| `bar.size()` | Number of pixels the bar can show |
+| `bar.setPosition(col, row);` / `bar.setLength(n);` | Move or resize the bar (clear the old place yourself) |
 
-### Known limitations:
- - at most 4 independent progress bars can be shown (restricted by the limitation of only 8 user definable characters on these displays)
- - all progress bars on the LCD share the same style (due to hardware limitations of only 8 user definable characters on these displays)
- - the progress bars are "drawn" by printing over all the characters defining the progress bar on every call of showProgress (can be slow on these displays)
- - will interfere if used together with other libraries using the user definable characters (like [BigNumbers](https://github.com/seanauff/BigNumbers), [LCDGraph](https://github.com/jgOhYeah/LCDGraph) and similar). 
+Values outside the valid range are clamped, so `showProgressPct(120)` draws a full bar.
 
-So here it is, hopefully someone else can find a use of it (or make a comment).
+Full reference: [gjorgjevikj.github.io/SmoothProgress](https://gjorgjevikj.github.io/SmoothProgress/) and the comments in [`src/SmoothProgress.h`](src/SmoothProgress.h).
 
-### Until a better guide is written...
+## Saving RAM: styles in flash
 
-for further explanation on the usage:
-- see the [examples](examples) 
-- for the full API explanation see the docs in docs/html/index.html
-- see the comments in the code
+Each style uses 49 bytes of RAM. On an Uno (2 KB RAM) you can keep styles in flash instead:
 
----
+```cpp
+#define BAR_STYLES_IN_PROGMEM          // BEFORE including the style headers
+#include <BarStyle1.h>
 
-... todo ... maybe ...
-- guide explaining the barstyle struct for defining user styles
-- extending the class to print only the changed characters on updates
-- extending the class to show horizontal gauges (like linear dial/slider)
+LCD barDisplay(lcd, inPROGMEM(barStyle1));      // wrap the style with inPROGMEM(...)
+barDisplay.setStyle(inPROGMEM(barStyle1));       // also when changing styles
+```
+
+> ⚠️ If a style is in flash but you forget `inPROGMEM(...)`, the sketch still compiles, but the bar shows garbage.
+
+## Troubleshooting
+
+| Problem | Cause / fix |
+|---|---|
+| `#error "No supported LiquidCrystal library included..."` | Include the LCD library **before** `SmoothProgress.h`. If *Sketch → Include Library* added extra headers, keep only `SmoothProgress.h` plus the style(s) you use. |
+| Screen lights up but shows nothing, or only a row of blocks | Turn the contrast potentiometer (on the I2C backpack it is the small blue screw). For I2C, try address `0x3F` instead of `0x27`, or run an I2C scanner sketch. |
+| Bar shows random garbage | The style is in flash (`BAR_STYLES_IN_PROGMEM`) but was passed without `inPROGMEM(...)`. |
+| Bar does not appear, or text corrupts the bar | Call `barDisplay.begin()` **after** `lcd.init()` / `lcd.begin()`, and always `lcd.setCursor()` before printing. |
+| Two bars flicker or copy each other | Give every bar on the same LCD a different id (last constructor argument: 0, 1, 2, 3). |
+| Your own `lcd.createChar` characters disappear | The bars use custom characters 0..3 plus 4+id. With only bar 0, characters 5, 6 and 7 are free (see the `SinglePBudc` example). Libraries such as BigNumbers or LCDGraph also use them and will clash. |
+| A vertical bar is drawn in the wrong place | `row` is the **bottom** of a vertical bar. It must be at least `length - 1`. |
+| Display flickers or the sketch is slow | Each call redraws the whole bar. Only call `showProgress...` when the value changes. |
+| Old number digits stay on screen (`100%` then `99%%`) | Print a few spaces after the number, or use `sprintf(buf, "%3d%%", p)`. |
+| Compile error about `LCD` being defined twice | Another library (e.g. New LiquidCrystal) also defines `LCD`. Put `#define SMOOTH_PROGRESS_NO_LEGACY_NAMES` before `#include <SmoothProgress.h>` and use `SmoothProgressDisplay` instead of `LCD`. |
+
+## Examples
+
+In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried in the Wokwi online simulator without hardware.
+
+| Example | Level | What it shows |
+|---|---|---|
+| `HelloProgress` | ⭐ start here | One bar following a potentiometer, I2C LCD |
+| [BasicProgress](https://wokwi.com/projects/340163942547456594) | ⭐ | One bar on a directly wired LCD; moving and resizing a bar |
+| [TwoPB_i2c](https://wokwi.com/projects/340162617844695634) | ⭐ | Two bars and switching styles |
+| [FourPB](https://wokwi.com/projects/340163248599859794) | ⭐⭐ | The maximum: four bars on one display |
+| [VerticalProgressBar](https://wokwi.com/projects/340162249626747475) | ⭐⭐ | Two vertical bars on a 20x4 LCD |
+| [VerticalProgressBarTemp](https://wokwi.com/projects/340162445985186388) | ⭐⭐ | Four vertical thermometer gauges |
+| [BatteryGauge](https://wokwi.com/projects/340161967281930834) | ⭐⭐ | Horizontal and vertical battery gauges |
+| [SinglePBudc](https://wokwi.com/projects/340163109423415890) | ⭐⭐ | Using the free custom characters next to a bar |
+| [StylesInFlash](https://wokwi.com/projects/340162932171080276) | ⭐⭐⭐ | Styles in flash memory and a custom style |
+| [MultipleDisplays](https://wokwi.com/projects/340166928469328468) | ⭐⭐⭐ | Three LCDs at once with the hd44780 library |
+
+### More screenshots
+
+![ProgressBar0](extras/spb2s0.png) ![ProgressBar2](extras/spb2s2.png) ![ProgressBar3](extras/spb2s3.png)
+
+![ProgressV2](extras/v2.png) ![ProgressT4v](extras/T4v.png) ![ProgressBat4h](extras/Bat4h.png) ![ProgressBat4v](extras/Bat4v.png)
+
+## Limitations
+
+- At most 4 independent bars per display (the LCD has only 8 custom characters).
+- All bars on one display share the same style.
+- Every update redraws the whole bar, which is slow on these displays, so update only on change.
+- Conflicts with other libraries that use the custom characters (e.g. [BigNumbers](https://github.com/seanauff/BigNumbers), [LCDGraph](https://github.com/jgOhYeah/LCDGraph)).
+
+Ideas for the future: redraw only the characters that changed; linear gauge/slider mode.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
