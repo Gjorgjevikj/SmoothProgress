@@ -29,10 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Doxygen
-        run: sudo apt-get update && sudo apt-get install -y doxygen
+      # Pinned: newer Doxygen versions (e.g. 1.15) silently drop the BarDisplay,
+      # BarPos and ProgressBar classes from the output.
+      - name: Install Doxygen 1.9.4
+        run: |
+          curl -sSL -o doxygen.tar.gz https://github.com/doxygen/doxygen/releases/download/Release_1_9_4/doxygen-1.9.4.linux.bin.tar.gz
+          tar -xzf doxygen.tar.gz
+          echo "$PWD/doxygen-1.9.4/bin" >> "$GITHUB_PATH"
       - name: Generate docs
-        run: doxygen Doxyfile
+        run: |
+          doxygen --version
+          doxygen Doxyfile
+      - name: Check that the main classes are documented
+        run: |
+          for page in class_progress_bar class_bar_display class_bar_pos classin_p_r_o_g_m_e_m structbarstyle; do
+            test -f "docs/html/$page.html" || { echo "::error::docs/html/$page.html was not generated"; exit 1; }
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

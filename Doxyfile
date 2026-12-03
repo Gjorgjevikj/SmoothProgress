@@ -17,6 +17,8 @@ FILE_PATTERNS          = *.h *.md
 USE_MDFILE_AS_MAINPAGE = README.md
 IMAGE_PATH             = extras
 
+CASE_SENSE_NAMES       = NO
+
 EXTRACT_ALL            = YES
 EXTRACT_STATIC         = YES
 GENERATE_TREEVIEW      = YES
