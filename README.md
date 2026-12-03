@@ -140,7 +140,16 @@ Include one header and pass its variable to `LCD`:
 
 You can switch the style at runtime with `barDisplay.setStyle(barStyle2);`. Every bar on that display changes on its next update.
 
-To design your own style, see the `barstyle` structure in [`src/barstyle.h`](src/barstyle.h) (it has an annotated example) and the `myBarStyle` definition in the `StylesInFlash` example.
+### Designing your own style
+
+The easiest way is the **bar style editor**, [`extras/BarStyleEditor.html`](extras/BarStyleEditor.html). It is a single HTML file that works offline: download it (or open it from the library's `extras` folder) and open it in any web browser. You can:
+
+- start from any built-in style or import an existing style header;
+- draw the start, middle and end characters pixel by pixel (pencil, eraser, fill, flip and shift);
+- preview the bar live, with animation, on character LCDs from 8x1 to 40x4;
+- copy the style as a C array or download it as a ready-to-use `BarStyleXX.h` file.
+
+For the details of the data format, see the `barstyle` structure in [`src/barstyle.h`](src/barstyle.h) (it has an annotated example) and the `myBarStyle` definition in the `StylesInFlash` example.
 
 ## API summary
 

@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmoothProgress Bar Style Editor</title>
+<!--
+  SmoothProgress bar style editor
+  Draw the bit-masks of a custom progress bar style, preview it on a simulated
+  HD44780 character LCD and export it as a barstyle struct / BarStyleXX.h header.
+  Single file, no external dependencies: open it in any modern web browser.
+  https://github.com/Gjorgjevikj/SmoothProgress
+-->
+<style>
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --text: #1d2330;
+  --muted: #5d6677;
+  --border: #d5d9e0;
+  --accent: #2f6fdd;
+  --accent-text: #ffffff;
+  --btn: #eef0f4;
+  --btn-hover: #e2e6ed;
+  --danger: #c0392b;
+  --cell-bg: #ffffff;
+  --grid-line: #d9dde4;
+  --and-on: #2f6fdd;
+  --or-on: #1d2330;
+  --ghost: #e3e8f2;
+  --active: #f2a900;
+  --code-bg: #f7f8fa;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171d;
+    --panel: #1d222b;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --border: #343b47;
+    --accent: #5b8ff0;
+    --accent-text: #0d1117;
+    --btn: #2a313c;
+    --btn-hover: #343c49;
+    --danger: #ff7b6b;
+    --cell-bg: #12151a;
+    --grid-line: #2c333e;
+    --and-on: #5b8ff0;
+    --or-on: #e6e9ef;
+    --ghost: #263043;
+    --active: #f2b928;
+    --code-bg: #161a21;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+header {
+  padding: 16px 20px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+header h1 { margin: 0; font-size: 30px; line-height: 1.2; }
+header .logo { flex: none; height: 48px; width: auto; border-radius: 4px; }
+header p { margin: 4px 0 0; color: var(--muted); }
+main {
+  display: grid;
+  gap: 14px;
+  padding: 12px 20px 24px;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  grid-template-areas:
+    "style editor"
+    "preview preview"
+    "export export";
+}
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "style" "editor" "preview" "export"; padding: 10px 12px 20px; }
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.panel h2 { margin: 0 0 10px; font-size: 15px; }
+#stylePanel { grid-area: style; }
+#editorPanel { grid-area: editor; }
+#previewPanel { grid-area: preview; }
+#exportPanel { grid-area: export; }
+
+label.field { display: block; margin: 0 0 10px; }
+label.field > span, .field-title { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+input[type=text], input[type=number], select, textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--cell-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+input[type=number] { width: 70px; }
+input.invalid { border-color: var(--danger); outline-color: var(--danger); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row + .row { margin-top: 8px; }
+.inline { display: inline-flex; align-items: center; gap: 6px; }
+.hint { color: var(--muted); font-size: 12px; }
+.error { color: var(--danger); font-size: 12px; }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--btn);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { background: var(--btn-hover); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.group { display: inline-flex; }
+.group > button { border-radius: 0; margin-left: -1px; }
+.group > button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.group > button:last-child { border-radius: 0 6px 6px 0; }
+kbd { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--border); }
+
+.parts { display: flex; flex-wrap: wrap; gap: 18px; }
+.part h3 { margin: 0 0 6px; font-size: 13px; }
+.part h3 small { color: var(--muted); font-weight: normal; }
+.layers { display: flex; gap: 10px; }
+.layer { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.layer .cap { font-size: 11px; color: var(--muted); cursor: pointer; }
+.layer canvas {
+  display: block;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.layer.active canvas { border-color: var(--active); }
+.layer.active .cap { color: var(--text); font-weight: 600; }
+.results { display: flex; gap: 10px; margin-top: 6px; align-items: flex-end; }
+.results figure { margin: 0; text-align: center; }
+.results figcaption { font-size: 11px; color: var(--muted); }
+.results canvas { display: block; }
+
+.lcd-wrap {
+  overflow: auto;
+  padding: 6px 0 10px;
+  max-width: 100%;
+}
+#lcd { display: block; }
+.preview-controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin-bottom: 10px; }
+.preview-controls label.field { margin: 0; }
+.preview-controls select { width: auto; }
+#valueSlider { width: min(420px, 100%); }
+
+.code-tabs { margin-bottom: 8px; }
+#code {
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  background: var(--code-bg);
+  min-height: 280px;
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+}
+details { margin-top: 10px; }
+details summary { cursor: pointer; color: var(--muted); }
+details p, details li { color: var(--muted); font-size: 13px; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 8px 16px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+#toast.show { opacity: .95; }
+
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  width: min(640px, calc(100vw - 32px));
+  padding: 16px;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SmoothProgress bar style editor</h1>
+    <p>Draw a custom progress bar style, preview it on a character LCD, and export it for the SmoothProgress Arduino library.</p>
+  </div>
+  <img class="logo" alt="SmoothProgress" width="209" height="48" src="data:image/png;base64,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">
+</header>
+
+<main>
+  <!-- ============================== STYLE ============================== -->
+  <section class="panel" id="stylePanel" aria-label="Style settings">
+    <h2>Style</h2>
+    <label class="field"><span>Start from</span>
+      <select id="presetSelect"></select>
+    </label>
+    <label class="field"><span>Variable name (C identifier)</span>
+      <input type="text" id="nameInput" spellcheck="false" autocomplete="off">
+    </label>
+    <div id="nameError" class="error" hidden>Use letters, digits and _ only, not starting with a digit.</div>
+    <label class="field"><span>Description (goes into the header comment)</span>
+      <input type="text" id="descInput" autocomplete="off">
+    </label>
+    <div class="field-title">Orientation</div>
+    <div class="row" role="radiogroup" aria-label="Orientation">
+      <label class="inline"><input type="radio" name="dir" value="0" id="dirH"> Horizontal</label>
+      <label class="inline"><input type="radio" name="dir" value="1" id="dirV"> Vertical</label>
+    </div>
+    <div class="field-title" style="margin-top:10px">Offsets (pixels that can never be filled, 0..7)</div>
+    <div class="row">
+      <label class="inline" title="Pixels at the start (left / bottom) taken by the frame and margin">Start <input type="number" id="soInput" min="0" max="7"></label>
+      <label class="inline" title="Pixels at the end (right / top) taken by the frame and margin">End <input type="number" id="eoInput" min="0" max="7"></label>
+      <button id="autoOffsets" title="Suggest offsets from the fill areas of the start and end characters">Auto</button>
+    </div>
+    <div class="hint" id="offsetHint"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="importBtn">Import .h / code…</button>
+      <button id="newBtn" title="Start from an empty style">New</button>
+    </div>
+    <details>
+      <summary>How a style works</summary>
+      <p>A bar is drawn from a <b>start</b> character, <b>middle</b> characters and an <b>end</b> character. Each has two 5×8 bitmaps:</p>
+      <ul>
+        <li><b>Fill area (AND mask)</b>: pixels that light up when that part of the bar is filled.</li>
+        <li><b>Frame (OR mask)</b>: pixels that are always lit, filled or not.</li>
+      </ul>
+      <p>Displayed pixel = (filled AND fill area) OR frame. The <b>offsets</b> are the pixels at each end of the bar that can never be filled (frame and margin); they are subtracted from the bar's size. Horizontal bars fill left to right one pixel column at a time; vertical bars fill bottom to top one pixel row at a time.</p>
+    </details>
+  </section>
+
+  <!-- ============================== EDITOR ============================== -->
+  <section class="panel" id="editorPanel" aria-label="Bitmap editor">
+    <h2>Bitmaps</h2>
+    <div class="toolbar">
+      <div class="group" role="group" aria-label="Tool">
+        <button data-tool="pencil" title="Pencil: left-click draws, right-click erases (P)">✏️ Pencil <kbd>P</kbd></button>
+        <button data-tool="eraser" title="Eraser (E)">🧽 Eraser <kbd>E</kbd></button>
+        <button data-tool="fill" title="Fill bucket: left-click fills, right-click clears an area (F)">🪣 Fill <kbd>F</kbd></button>
+      </div>
+      <button id="gridBtn" title="Show or hide the grid lines (G)">Grid <kbd>G</kbd></button>
+      <div class="group" role="group" aria-label="History">
+        <button id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button id="redoBtn" title="Redo (Ctrl+Y)">↷ Redo</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <label class="inline">Apply to
+        <select id="scopeSelect" style="width:auto">
+          <option value="mask">selected bitmap</option>
+          <option value="part">both bitmaps of the selected part</option>
+          <option value="all">all 6 bitmaps</option>
+        </select>
+      </label>
+      <div class="group" role="group" aria-label="Flip">
+        <button data-op="flipH" title="Flip horizontally (H)">⇋ Flip H</button>
+        <button data-op="flipV" title="Flip vertically (V)">⇵ Flip V</button>
+      </div>
+      <div class="group" role="group" aria-label="Shift">
+        <button data-op="left" title="Shift left (←)">←</button>
+        <button data-op="up" title="Shift up (↑)">↑</button>
+        <button data-op="down" title="Shift down (↓)">↓</button>
+        <button data-op="right" title="Shift right (→)">→</button>
+      </div>
+      <label class="inline" title="Pixels shifted out on one side come back on the other"><input type="checkbox" id="wrapChk"> Wrap</label>
+      <div class="group" role="group" aria-label="Edit">
+        <button data-op="invert" title="Invert pixels">Invert</button>
+        <button data-op="clear" title="Clear pixels">Clear</button>
+      </div>
+      <button id="mirrorBtn" title="Make the end character a mirror image of the start character (and copy the start offset to the end)">Mirror start → end</button>
+    </div>
+    <div class="parts" id="parts"></div>
+    <p class="hint">Click a bitmap to select it. Left-click draws, right-click erases. Arrow keys shift the selection, H / V flip it.</p>
+  </section>
+
+  <!-- ============================== PREVIEW ============================== -->
+  <section class="panel" id="previewPanel" aria-label="Live preview">
+    <h2>Live preview</h2>
+    <div class="preview-controls">
+      <label class="field"><span>Display</span><select id="displaySelect"></select></label>
+      <label class="field"><span>Zoom</span><select id="scaleSelect"></select></label>
+      <label class="field"><span>LCD colors</span>
+        <select id="themeSelect">
+          <option value="green">Yellow-green</option>
+          <option value="blue">Blue</option>
+          <option value="black">White on black</option>
+          <option value="amber">Amber</option>
+        </select>
+      </label>
+      <label class="field"><span>Bar length (chars)</span><input type="number" id="lenInput" min="2"></label>
+      <label class="field"><span>Column</span><input type="number" id="colInput" min="0"></label>
+      <label class="field"><span id="rowLabel">Row</span><input type="number" id="rowInput" min="0"></label>
+    </div>
+    <div class="preview-controls">
+      <label class="field" style="flex:1 1 280px"><span id="valueLabel">Value</span>
+        <input type="range" id="valueSlider" min="0" value="0">
+      </label>
+      <label class="inline"><input type="checkbox" id="animChk" checked> Animate <kbd>Space</kbd></label>
+      <label class="inline">Speed <input type="range" id="speedSlider" min="2" max="80" value="20" style="width:110px"></label>
+    </div>
+    <div id="previewMsg" class="error" hidden></div>
+    <div class="lcd-wrap"><canvas id="lcd" aria-label="Simulated character LCD"></canvas></div>
+  </section>
+
+  <!-- ============================== EXPORT ============================== -->
+  <section class="panel" id="exportPanel" aria-label="Export">
+    <h2>Export</h2>
+    <div class="row code-tabs">
+      <div class="group" role="group" aria-label="Output">
+        <button data-view="array" aria-pressed="true">Byte array</button>
+        <button data-view="header" aria-pressed="false">Header file</button>
+      </div>
+      <label class="inline" title="Store the style in flash memory (PROGMEM) instead of RAM"><input type="checkbox" id="progmemChk" checked> PROGMEM</label>
+      <label class="inline" title="Draw each pixel row as a comment"><input type="checkbox" id="artChk" checked> Pixel comments</label>
+      <button id="copyBtn" class="primary">Copy</button>
+      <button id="downloadBtn">Download .h</button>
+      <span class="hint" id="fileHint"></span>
+    </div>
+    <textarea id="code" readonly spellcheck="false" aria-label="Generated code"></textarea>
+    <details>
+      <summary>Using the exported style</summary>
+      <ul>
+        <li><b>Byte array:</b> paste it into your sketch after <code>#include &lt;SmoothProgress.h&gt;</code>.</li>
+        <li><b>Header file:</b> put the downloaded <code>.h</code> file in your sketch folder and add <code>#include "BarStyleName.h"</code> after <code>#include &lt;SmoothProgress.h&gt;</code>.</li>
+        <li>A style stored in PROGMEM must be wrapped: <code>LCD barDisplay(lcd, inPROGMEM(myStyle));</code></li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<dialog id="importDialog">
+  <h2 style="margin-top:0;font-size:16px">Import a style</h2>
+  <p class="hint">Paste a <code>barstyle</code> definition (for example the contents of a BarStyleXX.h file), or open a file.</p>
+  <div class="row" style="margin-bottom:8px"><input type="file" id="importFile" accept=".h,.hpp,.ino,.cpp,.txt"></div>
+  <textarea id="importText" spellcheck="false"></textarea>
+  <div id="importError" class="error" hidden></div>
+  <div class="row" style="justify-content:flex-end;margin-top:10px">
+    <button id="importCancel">Cancel</button>
+    <button id="importOk" class="primary">Import</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ===========================================================================
+   Built-in styles, extracted from the library's src/BarStyle*.h headers.
+   masks: [ANDmask[8], ORmask[8]], one byte per pixel row, bit 4 = leftmost pixel.
+   =========================================================================== */
+const PRESETS = [
+  {"file":"BarStyle0.h","name":"barStyle0","desc":"Defines a horizontal PLAIN smooth progress bar No frame, full height, square edges, plain","start":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"end":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"middle":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"so":0,"eo":0,"dir":0},
+  {"file":"BarStyle1.h","name":"barStyle1","desc":"smooth progress bar in square frame 1 pixel frame, 1 pixel margin to frame, square edges","start":[[0,0,7,7,7,7,0,0],[31,16,16,16,16,16,16,31]],"end":[[0,0,28,28,28,28,0,0],[31,1,1,1,1,1,1,31]],"middle":[[0,0,31,31,31,31,0,0],[31,0,0,0,0,0,0,31]],"so":2,"eo":2,"dir":0},
+  {"file":"BarStyle2.h","name":"barStyle2","desc":"Defines a horizontal PLAIN smooth progress bar no frame, no margin, rounded edges","start":[[15,31,31,31,31,31,31,15],[15,16,16,16,16,16,16,15]],"end":[[30,31,31,31,31,31,31,30],[30,1,1,1,1,1,1,30]],"middle":[[31,31,31,31,31,31,31,31],[31,0,0,0,0,0,0,31]],"so":1,"eo":1,"dir":0},
+  {"file":"BarStyle3.h","name":"barStyle3","desc":"Defines a smooth horizontal progress bar in a rounded frame 1 pixel rounded frame, no margin (fills the whole inside)","start":[[7,15,31,31,31,31,15,7],[7,8,16,16,16,16,8,7]],"end":[[28,30,31,31,31,31,30,28],[28,2,1,1,1,1,2,28]],"middle":[[31,31,31,31,31,31,31,31],[31,0,0,0,0,0,0,31]],"so":1,"eo":1,"dir":0},
+  {"file":"BarStyle4.h","name":"barStyle4","desc":"Defines a smooth horizontal progress bar in a rounded frame 1 pixel rounded frame, 1 pixel margin to the frame","start":[[0,0,3,7,7,3,0,0],[7,8,16,16,16,16,8,7]],"end":[[0,0,24,28,28,24,0,0],[28,2,1,1,1,1,2,28]],"middle":[[0,0,31,31,31,31,0,0],[31,0,0,0,0,0,0,31]],"so":2,"eo":2,"dir":0},
+  {"file":"BarStyleBAT.h","name":"barStyleBat","desc":"Defines a smooth horizontal progress bar representing a battery 1 pixel frame, 1 pixel margin, 5 pixel offsets","start":[[1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1]],"end":[[16,16,28,28,28,28,16,16],[16,16,28,28,28,28,16,16]],"middle":[[0,0,31,31,31,31,0,0],[31,0,0,0,0,0,0,31]],"so":5,"eo":5,"dir":0},
+  {"file":"BarStyleBat0.h","name":"barStyleBat0","desc":"Defines a smooth horizontal progress bar representing a battery 1 pixel frame, 1 pixel margin, 2 pixel offsets","start":[[0,0,7,7,7,7,0,0],[31,16,16,16,16,16,16,31]],"end":[[0,0,16,16,16,16,0,0],[28,4,7,7,7,7,4,28]],"middle":[[0,0,31,31,31,31,0,0],[31,0,0,0,0,0,0,31]],"so":2,"eo":4,"dir":0},
+  {"file":"BarStyleBat1.h","name":"barStyleBat1","desc":"Defines a smooth horizontal progress bar representing a battery 1 pixel frame, 1 pixel margin, 2 pixel offsets","start":[[0,15,15,15,15,15,15,0],[31,16,16,16,16,16,16,31]],"end":[[0,24,24,24,24,24,24,0],[28,4,7,7,7,7,4,28]],"middle":[[0,31,31,31,31,31,31,0],[31,0,0,0,0,0,0,31]],"so":1,"eo":3,"dir":0},
+  {"file":"BarStyleBatV.h","name":"barStyleBatV","desc":"Defines a smooth vertical progress bar representing a battery 1 pixel frame, no margin, 1 pixel offsets","start":[[31,31,31,31,31,31,31,31],[17,17,17,17,17,17,17,31]],"end":[[0,0,14,14,14,14,14,14],[14,31,17,17,17,17,17,17]],"middle":[[14,14,14,14,14,14,14,14],[17,17,17,17,17,17,17,17]],"so":1,"eo":2,"dir":1},
+  {"file":"BarStyleSS.h","name":"barStyleSS","desc":"Defines a smooth horizontal progress bar representing a signal strength for fixed 3 characters length no frame, no margin, no offsets","start":[[0,0,0,0,0,3,15,31],[0,0,0,0,0,0,0,0]],"end":[[3,15,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"middle":[[0,0,1,7,31,31,31,31],[0,0,0,0,0,0,0,0]],"so":0,"eo":0,"dir":0},
+  {"file":"BarStyleV0.h","name":"barStyleV0","desc":"Defines a vertical PLAIN smooth progress bar No frame, full height, square edges, plain","start":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"end":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"middle":[[31,31,31,31,31,31,31,31],[0,0,0,0,0,0,0,0]],"so":0,"eo":0,"dir":1},
+  {"file":"BarStyleV1.h","name":"barStyleV1","desc":"Defines a vertical smooth progress bar in square frame 1 pixel frame, 1 pixel margin to frame, square edges","start":[[4,4,4,4,4,4,0,0],[17,17,17,17,17,17,17,31]],"end":[[0,0,4,4,4,4,4,4],[31,17,17,17,17,17,17,17]],"middle":[[4,4,4,4,4,4,4,4],[17,17,17,17,17,17,17,17]],"so":2,"eo":2,"dir":1},
+  {"file":"BarStyleV2.h","name":"barStyleV2","desc":"Defines a vertical smooth progress bar in square frame 1 pixel frame, 1 pixel margin to frame, rounded edges","start":[[14,14,14,14,14,14,14,0],[17,17,17,17,17,17,17,14]],"end":[[0,14,14,14,14,14,14,14],[14,17,17,17,17,17,17,17]],"middle":[[14,14,14,14,14,14,14,14],[17,17,17,17,17,17,17,17]],"so":1,"eo":1,"dir":1},
+  {"file":"BarStyleVT.h","name":"barStyleVT","desc":"Defines a vertical smooth progress bar for temperature gauge 1 pixel frame, 1 pixel margin to frame, rounded edges","start":[[4,4,4,4,14,14,14,0],[10,10,10,10,17,17,17,14]],"end":[[0,4,4,4,4,4,4,4],[4,10,10,10,10,10,10,10]],"middle":[[4,4,4,4,4,4,4,4],[10,10,10,10,10,10,10,10]],"so":1,"eo":1,"dir":1}
+];
+
+/* CORE-BEGIN ================================================================
+   A port of the drawing code of the SmoothProgress library
+   (ProgressBar::showProg and BarDisplay::makeCharMask in SmoothProgress.h),
+   so the preview shows exactly what the library draws on a real LCD.
+   style = { dir: 0|1, so, eo, masks: { start, middle, end } }, each mask [AND[8], OR[8]].
+   Character codes: 0 blank middle, 1 full middle, 2 begin, 3 end, 4 partial (slot 4 + bar id).
+   ========================================================================== */
+const CORE = (() => {
+  const ROWS = 8, COLS = 5;
+
+  const cellDim = dir => (dir ? ROWS : COLS);
+
+  // Fillable pixels of a bar `len` characters long (the maximum value of showProgress).
+  const barSize = (style, len) => len * cellDim(style.dir) - style.so - style.eo;
+
+  // Bitmap of a partially filled character: (filled AND ANDmask) OR ORmask.
+  function makeCharMask(dir, xMask, mask) {
+    const out = [];
+    if (dir) { // vertical: bit i of mask = pixel row i is filled (row 0 is the top)
+      for (let i = 0; i < ROWS; i++, mask >>= 1) out.push((mask & 1) ? (xMask[0][i] | xMask[1][i]) : xMask[1][i]);
+    } else {   // horizontal: the same column mask for every row
+      for (let i = 0; i < ROWS; i++) out.push((mask & xMask[0][i]) | xMask[1][i]);
+    }
+    return out;
+  }
+
+  // The 4 characters shared by all bars on a display (CGRAM slots 0..3).
+  function sharedChars(style) {
+    const m = style.masks;
+    const or = (a, b) => a.map((v, i) => v | b[i]);
+    return [
+      m.middle[1].slice(),             // 0: blank middle (frame only)
+      or(m.middle[0], m.middle[1]),    // 1: full middle
+      or(m.start[0], m.start[1]),      // 2: begin, filled
+      m.end[1].slice()                 // 3: end, empty (frame only)
+    ];
+  }
+
+  // Port of ProgressBar::showProg. v = filled pixels counted from the outer edge (includes startOffset).
+  function drawBar(style, len, v) {
+    const cd = cellDim(style.dir);
+    const all = style.dir ? 0xFF : 0x1F;
+    const rem = cd - (v % cd);
+    let mask = (all << rem) & 0xFF;                 // uint8_t in the C code
+    let full = Math.floor(v / cd) - 1;
+    if (full < 0) full = 0;
+    if (full > len - 2) full = len - 2;
+    const partial = v > cd && v < (len - 1) * cd;
+    let blank = len - 2 - full - (partial ? 1 : 0);
+    if (blank < 0) blank = 0;
+
+    const m = style.masks;
+    let partialBitmap = null;
+    if (v < cd) partialBitmap = makeCharMask(style.dir, m.start, mask);
+    if (partial) partialBitmap = makeCharMask(style.dir, m.middle, mask);
+    if (v > (len - 1) * cd) {
+      if (v >= len * cd) mask = all;
+      partialBitmap = makeCharMask(style.dir, m.end, mask);
+    }
+
+    const codes = [v < cd ? 4 : 2];
+    for (let i = 0; i < full; i++) codes.push(1);
+    if (partial) codes.push(4);
+    for (let i = 0; i < blank; i++) codes.push(0);
+    codes.push(v > (len - 1) * cd ? 4 : 3);
+    return { partial: partialBitmap, codes };
+  }
+
+  // Port of ProgressBar::showProgress (value in pixels, clamped to 0..size).
+  function showProgress(style, len, val) {
+    const size = barSize(style, len);
+    val = Math.trunc(val);
+    if (val < 0) val = 0;
+    if (val > size) val = size;
+    return drawBar(style, len, val + style.so);
+  }
+
+  return { ROWS, COLS, cellDim, barSize, makeCharMask, sharedChars, drawBar, showProgress };
+})();
+/* CORE-END ================================================================== */
+
+/* ===========================================================================
+   State
+   =========================================================================== */
+const PARTS = ["start", "middle", "end"];
+const STORAGE_KEY = "smoothprogress-bar-style-editor-v1";
+const DISPLAYS = ["8x1", "8x2", "16x1", "16x2", "16x4", "20x1", "20x2", "20x4", "24x1", "24x2", "40x1", "40x2", "40x4"];
+const LCD_THEMES = {
+  green: { bg: "#a9c23f", bezel: "#2f3520", on: "#1f2b0d", off: "rgba(31, 52, 6, 0.11)" },
+  blue:  { bg: "#2346d8", bezel: "#111d5c", on: "#eef4ff", off: "rgba(255, 255, 255, 0.10)" },
+  black: { bg: "#101010", bezel: "#2a2a2a", on: "#f2f2f2", off: "rgba(255, 255, 255, 0.07)" },
+  amber: { bg: "#1b1200", bezel: "#3a2a08", on: "#ffb21a", off: "rgba(255, 178, 26, 0.09)" }
+};
+
+const emptyMasks = () => ({ start: [z8(), z8()], middle: [z8(), z8()], end: [z8(), z8()] });
+function z8() { return [0, 0, 0, 0, 0, 0, 0, 0]; }
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function presetToStyle(p) {
+  return { name: p.name, desc: p.desc, dir: p.dir, so: p.so, eo: p.eo,
+           masks: { start: clone(p.start), middle: clone(p.middle), end: clone(p.end) } };
+}
+
+let style = PRESETS.length ? presetToStyle(PRESETS.find(p => p.name === "barStyle1") || PRESETS[0])
+                           : { name: "barStyleMy", desc: "", dir: 0, so: 0, eo: 0, masks: emptyMasks() };
+style.name = "barStyleMy";
+style.desc = "My custom style (based on " + (PRESETS.length ? "barStyle1" : "an empty style") + ")";
+
+const ui = {
+  tool: "pencil",
+  grid: true,
+  active: { part: "start", layer: 0 },
+  scope: "mask",
+  wrap: false,
+  view: "array",
+  progmem: true,
+  art: true,
+  display: "16x2",
+  scale: 3,
+  theme: "green",
+  len: 16, col: 0, row: 1,
+  value: 0,
+  animate: true,
+  speed: 20
+};
+
+const undoStack = [];
+const redoStack = [];
+
+/* ===========================================================================
+   Persistence (per-browser convenience only)
+   =========================================================================== */
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ style, ui })); } catch (e) { /* storage unavailable */ }
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data && data.style && data.style.masks) style = sanitizeStyle(data.style);
+    if (data && data.ui) {
+      for (const k of Object.keys(ui)) if (k in data.ui && k !== "active") ui[k] = data.ui[k];
+      if (data.ui.active && PARTS.includes(data.ui.active.part)) ui.active = { part: data.ui.active.part, layer: data.ui.active.layer ? 1 : 0 };
+    }
+  } catch (e) { /* ignore broken or blocked storage */ }
+}
+function sanitizeStyle(s) {
+  const fix8 = a => Array.from({ length: 8 }, (_, i) => (Number(a && a[i]) || 0) & 0x1F);
+  const masks = {};
+  for (const p of PARTS) masks[p] = [fix8(s.masks[p] && s.masks[p][0]), fix8(s.masks[p] && s.masks[p][1])];
+  return {
+    name: typeof s.name === "string" ? s.name : "barStyleMy",
+    desc: typeof s.desc === "string" ? s.desc : "",
+    dir: s.dir ? 1 : 0,
+    so: clampInt(s.so, 0, 7), eo: clampInt(s.eo, 0, 7),
+    masks
+  };
+}
+function clampInt(v, lo, hi) { v = Math.round(Number(v)); if (!Number.isFinite(v)) v = lo; return Math.max(lo, Math.min(hi, v)); }
+
+/* ===========================================================================
+   History
+   =========================================================================== */
+function snapshot() { return JSON.stringify(style); }
+function pushUndo(snap) {
+  undoStack.push(snap);
+  if (undoStack.length > 200) undoStack.shift();
+  redoStack.length = 0;
+  updateHistoryButtons();
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(snapshot());
+  style = JSON.parse(undoStack.pop());
+  refreshAll();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(snapshot());
+  style = JSON.parse(redoStack.pop());
+  refreshAll();
+}
+// Wraps a change so it can be undone; skips history when nothing changed.
+function change(fn) {
+  const before = snapshot();
+  fn();
+  if (snapshot() !== before) { pushUndo(before); onStyleChanged(); }
+}
+
+/* ===========================================================================
+   Bitmap helpers (row byte, bit 4 = leftmost pixel)
+   =========================================================================== */
+const getPx = (rows, r, c) => (rows[r] >> (4 - c)) & 1;
+function setPx(rows, r, c, v) {
+  const bit = 1 << (4 - c);
+  rows[r] = v ? (rows[r] | bit) : (rows[r] & ~bit & 0x1F);
+}
+const reverse5 = v => ((v & 1) << 4) | ((v & 2) << 2) | (v & 4) | ((v & 8) >> 2) | ((v & 16) >> 4);
+
+function floodFill(rows, r, c, value) {
+  const target = getPx(rows, r, c);
+  if (target === value) return;
+  const stack = [[r, c]];
+  while (stack.length) {
+    const [y, x] = stack.pop();
+    if (y < 0 || y > 7 || x < 0 || x > 4 || getPx(rows, y, x) !== target) continue;
+    setPx(rows, y, x, value);
+    stack.push([y + 1, x], [y - 1, x], [y, x + 1], [y, x - 1]);
+  }
+}
+
+const OPS = {
+  flipH: rows => rows.map(reverse5),
+  flipV: rows => rows.slice().reverse(),
+  left:  (rows, wrap) => rows.map(v => ((v << 1) | (wrap ? v >> 4 : 0)) & 0x1F),
+  right: (rows, wrap) => rows.map(v => (v >> 1) | (wrap ? (v & 1) << 4 : 0)),
+  up:    (rows, wrap) => rows.slice(1).concat([wrap ? rows[0] : 0]),
+  down:  (rows, wrap) => [wrap ? rows[7] : 0].concat(rows.slice(0, 7)),
+  invert: rows => rows.map(v => ~v & 0x1F),
+  clear: () => z8()
+};
+
+function targets() {
+  const { part, layer } = ui.active;
+  if (ui.scope === "mask") return [[part, layer]];
+  if (ui.scope === "part") return [[part, 0], [part, 1]];
+  return PARTS.flatMap(p => [[p, 0], [p, 1]]);
+}
+function applyOp(op) {
+  change(() => {
+    for (const [p, l] of targets()) style.masks[p][l] = OPS[op](style.masks[p][l], ui.wrap);
+  });
+}
+
+// End character = mirror image of the start character (horizontal: left-right, vertical: top-bottom).
+function mirrorStartToEnd() {
+  change(() => {
+    const f = style.dir ? OPS.flipV : OPS.flipH;
+    style.masks.end = [f(style.masks.start[0]), f(style.masks.start[1])];
+    style.eo = style.so;
+  });
+}
+
+// Suggest offsets: empty pixel columns (rows for vertical) at the outer edge of the fill area.
+function suggestOffsets() {
+  const startAnd = style.masks.start[0], endAnd = style.masks.end[0];
+  let so, eo;
+  if (style.dir) {
+    // vertical: the bar grows from the bottom row (7) of the start char to the top row (0) of the end char
+    so = 0; while (so < 8 && !startAnd[7 - so]) so++;
+    eo = 0; while (eo < 8 && !endAnd[eo]) eo++;
+  } else {
+    const colUsed = (rows, c) => rows.some(v => (v >> (4 - c)) & 1);
+    so = 0; while (so < 5 && !colUsed(startAnd, so)) so++;
+    eo = 0; while (eo < 5 && !colUsed(endAnd, 4 - eo)) eo++;
+  }
+  return { so: Math.min(so, 7), eo: Math.min(eo, 7) };
+}
+
+/* ===========================================================================
+   Colors (read from CSS so light/dark themes apply to the canvases)
+   =========================================================================== */
+let colors = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ["cell-bg", "grid-line", "and-on", "or-on", "ghost"]) colors[k] = cs.getPropertyValue("--" + k).trim();
+}
+
+/* ===========================================================================
+   Editor grids
+   =========================================================================== */
+const CELL = 22;
+const gridCanvases = {};   // key "part:layer" -> canvas
+const resultCanvases = {}; // key "part:empty" / "part:full" -> canvas
+
+function setupCanvas(canvas, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+function partTitle(part) {
+  const h = !style.dir;
+  return {
+    start: ["Start", h ? "left edge" : "bottom"],
+    middle: ["Middle", "repeated"],
+    end: ["End", h ? "right edge" : "top"]
+  }[part];
+}
+
+function buildEditor() {
+  const host = document.getElementById("parts");
+  host.innerHTML = "";
+  for (const part of PARTS) {
+    const div = document.createElement("div");
+    div.className = "part";
+    const h3 = document.createElement("h3");
+    h3.dataset.part = part;
+    div.appendChild(h3);
+    const layers = document.createElement("div");
+    layers.className = "layers";
+    [0, 1].forEach(layer => {
+      const wrap = document.createElement("div");
+      wrap.className = "layer";
+      wrap.dataset.key = part + ":" + layer;
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-label", `${part} ${layer ? "frame (OR mask)" : "fill area (AND mask)"}`);
+      setupCanvas(canvas, CELL * 5, CELL * 8);
+      attachPainter(canvas, part, layer);
+      const cap = document.createElement("div");
+      cap.className = "cap";
+      cap.textContent = layer ? "Frame (OR)" : "Fill area (AND)";
+      cap.addEventListener("click", () => select(part, layer));
+      wrap.append(canvas, cap);
+      layers.appendChild(wrap);
+      gridCanvases[part + ":" + layer] = canvas;
+    });
+    div.appendChild(layers);
+    const results = document.createElement("div");
+    results.className = "results";
+    for (const kind of ["empty", "full"]) {
+      const fig = document.createElement("figure");
+      const c = document.createElement("canvas");
+      resultCanvases[part + ":" + kind] = c;
+      const cap = document.createElement("figcaption");
+      cap.textContent = kind;
+      fig.append(c, cap);
+      results.appendChild(fig);
+    }
+    div.appendChild(results);
+    host.appendChild(div);
+  }
+}
+
+function select(part, layer) {
+  ui.active = { part, layer };
+  drawEditor();
+  save();
+}
+
+function drawGrid(part, layer) {
+  const canvas = gridCanvases[part + ":" + layer];
+  const ctx = canvas.getContext("2d");
+  const rows = style.masks[part][layer];
+  const other = style.masks[part][1 - layer];
+  const W = CELL * 5, H = CELL * 8;
+  ctx.fillStyle = colors["cell-bg"];
+  ctx.fillRect(0, 0, W, H);
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 5; c++) {
+      let fill = null;
+      if (getPx(rows, r, c)) fill = layer ? colors["or-on"] : colors["and-on"];
+      else if (getPx(other, r, c)) fill = colors["ghost"];
+      if (fill) { ctx.fillStyle = fill; ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2); }
+    }
+  }
+  if (ui.grid) {
+    ctx.strokeStyle = colors["grid-line"];
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let c = 0; c <= 5; c++) { const x = Math.min(c * CELL + 0.5, W - 0.5); ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let r = 0; r <= 8; r++) { const y = Math.min(r * CELL + 0.5, H - 0.5); ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+}
+
+function drawEditor() {
+  for (const part of PARTS) {
+    const [title, sub] = partTitle(part);
+    const h3 = document.querySelector(`h3[data-part=${part}]`);
+    h3.innerHTML = `${title} <small>(${sub})</small>`;
+    for (const layer of [0, 1]) {
+      drawGrid(part, layer);
+      const wrap = document.querySelector(`.layer[data-key="${part}:${layer}"]`);
+      wrap.classList.toggle("active", ui.active.part === part && ui.active.layer === layer);
+    }
+    const m = style.masks[part];
+    const theme = LCD_THEMES[ui.theme] || LCD_THEMES.green;
+    drawCharCanvas(resultCanvases[part + ":empty"], m[1], theme, 2);
+    drawCharCanvas(resultCanvases[part + ":full"], m[0].map((v, i) => v | m[1][i]), theme, 2);
+  }
+}
+
+// Mouse / touch / pen painting on one bitmap.
+let painting = null;
+function cellFromEvent(canvas, e) {
+  const rect = canvas.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / rect.width * 5);
+  const r = Math.floor((e.clientY - rect.top) / rect.height * 8);
+  return (c < 0 || c > 4 || r < 0 || r > 7) ? null : { r, c };
+}
+function attachPainter(canvas, part, layer) {
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const cell = cellFromEvent(canvas, e);
+    if (!cell) return;
+    ui.active = { part, layer };
+    const secondary = e.button === 2;
+    const value = ui.tool === "eraser" ? 0 : (secondary ? 0 : 1);
+    const rows = style.masks[part][layer];
+    if (ui.tool === "fill") {
+      change(() => floodFill(rows, cell.r, cell.c, value));
+      drawEditor();
+      return;
+    }
+    painting = { canvas, rows, value, before: snapshot() };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not supported */ }
+    setPx(rows, cell.r, cell.c, value);
+    drawEditor();
+    onStyleChanged(true);
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!painting || painting.canvas !== canvas) return;
+    const cell = cellFromEvent(canvas, e);
+    if (!cell || getPx(painting.rows, cell.r, cell.c) === painting.value) return;
+    setPx(painting.rows, cell.r, cell.c, painting.value);
+    drawGrid(part, layer);
+    onStyleChanged(true);
+  });
+  const end = () => {
+    if (!painting || painting.canvas !== canvas) return;
+    if (snapshot() !== painting.before) pushUndo(painting.before);
+    painting = null;
+    onStyleChanged();
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("lostpointercapture", end);
+}
+
+/* ===========================================================================
+   LCD rendering
+   =========================================================================== */
+function lcdMetrics(scale) {
+  const dot = 2 * scale + 1;
+  const gap = Math.max(1, Math.floor(scale / 2));
+  const pitch = dot + gap;
+  const charW = 5 * pitch - gap, charH = 8 * pitch - gap;
+  return { dot, gap, pitch, charW, charH, charGap: pitch, pad: 3 * pitch, bezel: 2 * pitch };
+}
+
+function drawChar(ctx, x0, y0, bitmap, theme, m) {
+  for (let r = 0; r < 8; r++) {
+    const bits = bitmap ? bitmap[r] : 0;
+    for (let c = 0; c < 5; c++) {
+      ctx.fillStyle = (bits >> (4 - c)) & 1 ? theme.on : theme.off;
+      ctx.fillRect(x0 + c * m.pitch, y0 + r * m.pitch, m.dot, m.dot);
+    }
+  }
+}
+
+function drawCharCanvas(canvas, bitmap, theme, scale) {
+  const m = lcdMetrics(scale);
+  const pad = m.pitch;
+  const ctx = setupCanvas(canvas, m.charW + 2 * pad, m.charH + 2 * pad);
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(0, 0, m.charW + 2 * pad, m.charH + 2 * pad);
+  drawChar(ctx, pad, pad, bitmap, theme, m);
+}
+
+function displayDims() {
+  const [cols, rows] = ui.display.split("x").map(Number);
+  return { cols, rows };
+}
+
+// Keeps the bar inside the display and inside the library's limits.
+function clampPlacement() {
+  const { cols, rows } = displayDims();
+  const lenIn = document.getElementById("lenInput");
+  const colIn = document.getElementById("colInput");
+  const rowIn = document.getElementById("rowInput");
+  document.getElementById("rowLabel").textContent = style.dir ? "Row (bottom of bar)" : "Row";
+  if (style.dir) {
+    if (rows < 2) return "Vertical bars need a display with at least 2 rows.";
+    ui.len = clampInt(ui.len, 2, rows);
+    ui.col = clampInt(ui.col, 0, cols - 1);
+    ui.row = clampInt(ui.row, ui.len - 1, rows - 1);
+    lenIn.max = rows; colIn.max = cols - 1; rowIn.min = ui.len - 1; rowIn.max = rows - 1;
+  } else {
+    ui.len = clampInt(ui.len, 2, Math.min(cols, 63));
+    ui.col = clampInt(ui.col, 0, cols - ui.len);
+    ui.row = clampInt(ui.row, 0, rows - 1);
+    lenIn.max = Math.min(cols, 63); colIn.max = cols - ui.len; rowIn.min = 0; rowIn.max = rows - 1;
+  }
+  lenIn.value = ui.len; colIn.value = ui.col; rowIn.value = ui.row;
+  return null;
+}
+
+let lastFrame = null;
+function drawPreview() {
+  const msg = clampPlacement();
+  const msgEl = document.getElementById("previewMsg");
+  msgEl.hidden = !msg;
+  msgEl.textContent = msg || "";
+
+  const { cols, rows } = displayDims();
+  const theme = LCD_THEMES[ui.theme] || LCD_THEMES.green;
+  const m = lcdMetrics(ui.scale);
+  const glassW = cols * m.charW + (cols - 1) * m.charGap + 2 * m.pad;
+  const glassH = rows * m.charH + (rows - 1) * m.charGap + 2 * m.pad;
+  const W = glassW + 2 * m.bezel, H = glassH + 2 * m.bezel;
+  const canvas = document.getElementById("lcd");
+  const ctx = setupCanvas(canvas, W, H);
+
+  ctx.fillStyle = theme.bezel;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(m.bezel, m.bezel, glassW, glassH);
+
+  // screen contents: null = space
+  const screen = Array.from({ length: rows }, () => Array(cols).fill(null));
+  const size = CORE.barSize(style, msg ? 2 : ui.len);
+  const slider = document.getElementById("valueSlider");
+  slider.max = Math.max(0, size);
+  ui.value = Math.max(0, Math.min(size, ui.value));
+  const value = Math.round(ui.value);
+  if (!animating()) slider.value = value;
+
+  let result = null;
+  const shared = CORE.sharedChars(style);
+  if (!msg) {
+    result = CORE.showProgress(style, ui.len, value);
+    const bitmapOf = code => (code === 4 ? result.partial : shared[code]);
+    result.codes.forEach((code, i) => {
+      const x = style.dir ? ui.col : ui.col + i;
+      const y = style.dir ? ui.row - i : ui.row;
+      if (y >= 0 && y < rows && x >= 0 && x < cols) screen[y][x] = bitmapOf(code);
+    });
+  }
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const x0 = m.bezel + m.pad + x * (m.charW + m.charGap);
+      const y0 = m.bezel + m.pad + y * (m.charH + m.charGap);
+      drawChar(ctx, x0, y0, screen[y][x], theme, m);
+    }
+  }
+
+  const pct = size > 0 ? Math.round(100 * value / size) : 0;
+  const cd = CORE.cellDim(style.dir);
+  document.getElementById("valueLabel").textContent =
+    `Value: ${value} of ${Math.max(0, size)} pixels (${pct}%)  ·  size() = ${ui.len} × ${cd} − ${style.so} − ${style.eo} = ${size}`;
+
+}
+
+/* ===========================================================================
+   Animation
+   =========================================================================== */
+let animDir = 1, lastTime = 0, rafId = 0;
+const animating = () => ui.animate;
+function tick(t) {
+  rafId = 0;
+  if (!ui.animate) return;
+  const dt = lastTime ? Math.min(0.1, (t - lastTime) / 1000) : 0;
+  lastTime = t;
+  const size = Math.max(0, CORE.barSize(style, ui.len));
+  const before = Math.round(ui.value);
+  ui.value += animDir * ui.speed * dt;
+  if (ui.value >= size) { ui.value = size; animDir = -1; }
+  if (ui.value <= 0) { ui.value = 0; animDir = 1; }
+  if (Math.round(ui.value) !== before) {
+    document.getElementById("valueSlider").value = Math.round(ui.value);
+    drawPreview();
+  }
+  rafId = requestAnimationFrame(tick);
+}
+function setAnimate(on) {
+  ui.animate = on;
+  document.getElementById("animChk").checked = on;
+  lastTime = 0;
+  if (on && !rafId) rafId = requestAnimationFrame(tick);
+  save();
+}
+
+/* ===========================================================================
+   Export
+   =========================================================================== */
+const isIdent = s => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s);
+const bin5 = v => "0b" + v.toString(2).padStart(5, "0");
+const art = v => v.toString(2).padStart(5, "0").replace(/0/g, ".").replace(/1/g, "#");
+
+function nameParts(name) {
+  const m = /^[Bb]ar[Ss]tyle_?(.+)$/.exec(name);
+  const suffix = m ? m[1] : name;
+  const upper = suffix.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
+  const file = (m ? "BarStyle" + suffix : name.charAt(0).toUpperCase() + name.slice(1)) + ".h";
+  return { guard: "BAR_STYLE_" + upper, progmemMacro: "BAR_STYLE_" + upper + "_IN_PROGMEM", file };
+}
+
+function maskBlock(rows, label, indent) {
+  const pad = " ".repeat(indent);
+  let s = `${pad}{ // ${label}\n`;
+  rows.forEach((v, i) => {
+    const last = i === 7;
+    s += `${pad}    ${bin5(v)}${last ? (ui.art ? " " : "") : ","}${ui.art ? "  // " + art(v) : ""}\n`;
+  });
+  return s + `${pad}}`;
+}
+
+function initializer() {
+  const h = !style.dir;
+  const side = { start: h ? "left" : "bottom", end: h ? "right" : "top", middle: "middle" };
+  const part = p =>
+    `    {\n${maskBlock(style.masks[p][0], `${p}ANDmask - fill area (${side[p]})`, 8)},\n` +
+    `${maskBlock(style.masks[p][1], `${p}ORmask - frame (${side[p]})`, 8)}\n    }`;
+  return `${style.name} = {\n` +
+    // order of the members in struct barstyle: startMask, endMask, middleMask
+    `${part("start")},\n${part("end")},\n${part("middle")},\n` +
+    `    ${style.so}, // startOffset: unfillable pixels at the ${side.start}\n` +
+    `    ${style.eo}, // endOffset: unfillable pixels at the ${side.end}\n` +
+    `    ${style.dir}  // orientation: 0 = horizontal, 1 = vertical\n};`;
+}
+
+function descLines(prefix) {
+  return style.desc.trim() ? style.desc.trim().split(/\r?\n/).map(l => prefix + l).join("\n") + "\n" : "";
+}
+
+function arrayCode() {
+  const usage = ui.progmem ? `LCD barDisplay(lcd, inPROGMEM(${style.name}));` : `LCD barDisplay(lcd, ${style.name});`;
+  return descLines("// ") +
+    `// Paste after #include <SmoothProgress.h>. Usage:  ${usage}\n` +
+    `static const ${ui.progmem ? "PROGMEM " : ""}struct barstyle ${initializer()}\n`;
+}
+
+function headerCode() {
+  const n = nameParts(style.name);
+  return `#ifndef ${n.guard}\n#define ${n.guard}\n\n` +
+    `// Contains the bit masks defining a style for a smooth progress bar\n` +
+    `// to be used with SmoothProgress library\n` +
+    `// https://github.com/Gjorgjevikj/SmoothProgress\n//\n` +
+    descLines("// ") +
+    `// Made with the SmoothProgress bar style editor (extras/BarStyleEditor.html)\n\n` +
+    `#include "barstyle.h"\n\n` +
+    `// Usage:  put this file in your sketch folder and include it after <SmoothProgress.h>:\n` +
+    `//          #include "${n.file}"\n` +
+    `//          LCD barDisplay(lcd, ${style.name});\n` +
+    `// To keep this style in FLASH (saves 49 bytes of RAM): put  #define ${n.progmemMacro}  (this style only)\n` +
+    `// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:\n` +
+    `//          LCD barDisplay(lcd, inPROGMEM(${style.name}));\n\n` +
+    `#if (defined ${n.progmemMacro}) || (defined BAR_STYLES_IN_PROGMEM)\n` +
+    `static const PROGMEM struct barstyle\n#else\nstatic const struct barstyle\n#endif\n\n` +
+    `${initializer()}\n\n#endif // ${n.guard}\n`;
+}
+
+function updateExport() {
+  const valid = isIdent(style.name);
+  document.getElementById("nameInput").classList.toggle("invalid", !valid);
+  document.getElementById("nameError").hidden = valid;
+  document.getElementById("copyBtn").disabled = !valid;
+  document.getElementById("downloadBtn").disabled = !valid;
+  const code = document.getElementById("code");
+  code.value = valid ? (ui.view === "header" ? headerCode() : arrayCode()) : "// Fix the variable name to see the code.";
+  document.getElementById("fileHint").textContent = valid ? nameParts(style.name).file : "";
+  document.getElementById("progmemChk").disabled = ui.view === "header";
+}
+
+async function copyCode() {
+  const text = document.getElementById("code").value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.getElementById("code");
+    ta.focus();
+    ta.select();
+    try { document.execCommand("copy"); } catch (err) { toast("Copy failed: select the code and press Ctrl+C"); return; }
+    ta.setSelectionRange(0, 0);
+  }
+  toast(ui.view === "header" ? "Header copied" : "Byte array copied");
+}
+
+function downloadHeader() {
+  const n = nameParts(style.name);
+  const blob = new Blob([headerCode()], { type: "text/x-c;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = n.file;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("Downloading " + n.file);
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* ===========================================================================
+   Import (barstyle initializer in C, e.g. a BarStyleXX.h file)
+   =========================================================================== */
+function parseStyle(text) {
+  const body = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  const m = /([A-Za-z_]\w*)\s*=\s*\{/.exec(body);
+  if (!m) throw new Error('No "name = { ... }" initializer found.');
+  const tokens = body.slice(m.index + m[0].length).match(/\b(0[bB][01]+|B[01]+|0[xX][0-9a-fA-F]+|\d+)\b/g) || [];
+  if (tokens.length < 51) throw new Error(`Expected 48 bitmap rows and 3 numbers, found only ${tokens.length} numbers.`);
+  const val = t => /^0[bB]/.test(t) ? parseInt(t.slice(2), 2)
+                 : /^B/.test(t) ? parseInt(t.slice(1), 2)
+                 : /^0[xX]/.test(t) ? parseInt(t.slice(2), 16) : parseInt(t, 10);
+  const v = tokens.slice(0, 51).map(val);
+  const rows = i => v.slice(i, i + 8).map(x => x & 0x1F);
+  return sanitizeStyle({
+    name: m[1],
+    desc: style.desc,
+    // struct order: startMask, endMask, middleMask
+    masks: { start: [rows(0), rows(8)], end: [rows(16), rows(24)], middle: [rows(32), rows(40)] },
+    so: v[48], eo: v[49], dir: v[50]
+  });
+}
+
+/* ===========================================================================
+   UI wiring
+   =========================================================================== */
+function syncStyleInputs() {
+  document.getElementById("nameInput").value = style.name;
+  document.getElementById("descInput").value = style.desc;
+  document.getElementById(style.dir ? "dirV" : "dirH").checked = true;
+  document.getElementById("soInput").value = style.so;
+  document.getElementById("eoInput").value = style.eo;
+  const s = suggestOffsets();
+  document.getElementById("offsetHint").textContent =
+    (s.so === style.so && s.eo === style.eo) ? "Offsets match the fill areas." : `Auto would suggest start ${s.so}, end ${s.eo}.`;
+}
+function updateHistoryButtons() {
+  document.getElementById("undoBtn").disabled = !undoStack.length;
+  document.getElementById("redoBtn").disabled = !redoStack.length;
+}
+function updateToolButtons() {
+  document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === ui.tool)));
+  document.getElementById("gridBtn").setAttribute("aria-pressed", String(ui.grid));
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === ui.view)));
+}
+
+// light = true while a stroke is in progress (skip the expensive parts)
+function onStyleChanged(light) {
+  drawPreview();
+  if (light) return;
+  drawEditor();
+  syncStyleInputs();
+  updateExport();
+  updateHistoryButtons();
+  save();
+}
+function refreshAll() {
+  readColors();
+  updateToolButtons();
+  syncStyleInputs();
+  drawEditor();
+  drawPreview();
+  updateExport();
+  updateHistoryButtons();
+  save();
+}
+
+function loadStyle(newStyle) {
+  change(() => { style = newStyle; });
+  refreshAll();
+}
+
+function initControls() {
+  // presets
+  const ps = document.getElementById("presetSelect");
+  ps.innerHTML = `<option value="">— choose a style —</option><option value="__empty">Empty style</option>` +
+    PRESETS.map((p, i) => `<option value="${i}">${p.file.replace(".h", "")} · ${p.dir ? "vertical" : "horizontal"}</option>`).join("");
+  ps.addEventListener("change", () => {
+    if (ps.value === "") return;
+    let s;
+    if (ps.value === "__empty") s = { name: "barStyleMy", desc: "", dir: style.dir, so: 0, eo: 0, masks: emptyMasks() };
+    else {
+      const p = PRESETS[Number(ps.value)];
+      s = presetToStyle(p);
+      s.name = "barStyleMy";
+      s.desc = "Based on " + p.name + ": " + p.desc;
+    }
+    loadStyle(s);
+    if (s.dir && displayDims().rows < 2) { ui.display = "16x4"; document.getElementById("displaySelect").value = ui.display; }
+    if (s.dir) { const { rows } = displayDims(); ui.len = rows; ui.row = rows - 1; } else { const { cols } = displayDims(); ui.len = cols; ui.col = 0; }
+    drawPreview();
+    ps.value = "";
+  });
+  document.getElementById("newBtn").addEventListener("click", () => {
+    loadStyle({ name: style.name, desc: "", dir: style.dir, so: 0, eo: 0, masks: emptyMasks() });
+  });
+
+  // name / description
+  const nameIn = document.getElementById("nameInput");
+  let nameBefore = null;
+  nameIn.addEventListener("focus", () => { nameBefore = snapshot(); });
+  nameIn.addEventListener("input", () => { style.name = nameIn.value.trim(); updateExport(); save(); });
+  nameIn.addEventListener("change", () => { if (nameBefore && nameBefore !== snapshot()) pushUndo(nameBefore); nameBefore = snapshot(); });
+  const descIn = document.getElementById("descInput");
+  let descBefore = null;
+  descIn.addEventListener("focus", () => { descBefore = snapshot(); });
+  descIn.addEventListener("input", () => { style.desc = descIn.value; updateExport(); save(); });
+  descIn.addEventListener("change", () => { if (descBefore && descBefore !== snapshot()) pushUndo(descBefore); descBefore = snapshot(); });
+
+  // orientation
+  document.querySelectorAll("input[name=dir]").forEach(r => r.addEventListener("change", () => {
+    change(() => { style.dir = Number(r.value); });
+    const { rows, cols } = displayDims();
+    if (style.dir) {
+      if (rows < 2) { ui.display = "16x4"; document.getElementById("displaySelect").value = ui.display; }
+      const d = displayDims(); ui.len = d.rows; ui.row = d.rows - 1;
+    } else { ui.len = cols; ui.col = 0; }
+    refreshAll();
+  }));
+
+  // offsets
+  for (const [id, key] of [["soInput", "so"], ["eoInput", "eo"]]) {
+    document.getElementById(id).addEventListener("change", e => {
+      change(() => { style[key] = clampInt(e.target.value, 0, 7); });
+      syncStyleInputs();
+    });
+  }
+  document.getElementById("autoOffsets").addEventListener("click", () => {
+    const s = suggestOffsets();
+    change(() => { style.so = s.so; style.eo = s.eo; });
+    syncStyleInputs();
+  });
+
+  // tools
+  document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => { ui.tool = b.dataset.tool; updateToolButtons(); save(); }));
+  document.getElementById("gridBtn").addEventListener("click", () => { ui.grid = !ui.grid; updateToolButtons(); drawEditor(); save(); });
+  document.getElementById("undoBtn").addEventListener("click", undo);
+  document.getElementById("redoBtn").addEventListener("click", redo);
+  const scopeSel = document.getElementById("scopeSelect");
+  scopeSel.value = ui.scope;
+  scopeSel.addEventListener("change", () => { ui.scope = scopeSel.value; save(); });
+  const wrapChk = document.getElementById("wrapChk");
+  wrapChk.checked = ui.wrap;
+  wrapChk.addEventListener("change", () => { ui.wrap = wrapChk.checked; save(); });
+  document.querySelectorAll("[data-op]").forEach(b => b.addEventListener("click", () => applyOp(b.dataset.op)));
+  document.getElementById("mirrorBtn").addEventListener("click", mirrorStartToEnd);
+
+  // preview
+  const disp = document.getElementById("displaySelect");
+  disp.innerHTML = DISPLAYS.map(d => `<option value="${d}">${d.replace("x", " × ")}</option>`).join("");
+  disp.value = DISPLAYS.includes(ui.display) ? ui.display : "16x2";
+  disp.addEventListener("change", () => {
+    ui.display = disp.value;
+    const { cols, rows } = displayDims();
+    if (style.dir) { ui.len = rows; ui.row = rows - 1; } else { ui.len = cols; ui.col = 0; ui.row = Math.min(ui.row, rows - 1); }
+    drawPreview(); save();
+  });
+  const scaleSel = document.getElementById("scaleSelect");
+  scaleSel.innerHTML = [1, 2, 3, 4, 5, 6].map(s => `<option value="${s}">×${s}</option>`).join("");
+  scaleSel.value = ui.scale;
+  scaleSel.addEventListener("change", () => { ui.scale = Number(scaleSel.value); drawPreview(); save(); });
+  const themeSel = document.getElementById("themeSelect");
+  themeSel.value = ui.theme;
+  themeSel.addEventListener("change", () => { ui.theme = themeSel.value; drawEditor(); drawPreview(); save(); });
+  for (const [id, key] of [["lenInput", "len"], ["colInput", "col"], ["rowInput", "row"]]) {
+    document.getElementById(id).addEventListener("change", e => { ui[key] = clampInt(e.target.value, 0, 99); drawPreview(); save(); });
+  }
+  const slider = document.getElementById("valueSlider");
+  slider.addEventListener("input", () => { setAnimate(false); ui.value = Number(slider.value); drawPreview(); });
+  document.getElementById("animChk").addEventListener("change", e => setAnimate(e.target.checked));
+  const speed = document.getElementById("speedSlider");
+  speed.value = ui.speed;
+  speed.addEventListener("input", () => { ui.speed = Number(speed.value); save(); });
+
+  // export
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { ui.view = b.dataset.view; updateToolButtons(); updateExport(); save(); }));
+  const pm = document.getElementById("progmemChk");
+  pm.checked = ui.progmem;
+  pm.addEventListener("change", () => { ui.progmem = pm.checked; updateExport(); save(); });
+  const artChk = document.getElementById("artChk");
+  artChk.checked = ui.art;
+  artChk.addEventListener("change", () => { ui.art = artChk.checked; updateExport(); save(); });
+  document.getElementById("copyBtn").addEventListener("click", copyCode);
+  document.getElementById("downloadBtn").addEventListener("click", downloadHeader);
+
+  // import dialog
+  const dlg = document.getElementById("importDialog");
+  const importText = document.getElementById("importText");
+  const importErr = document.getElementById("importError");
+  document.getElementById("importBtn").addEventListener("click", () => {
+    importErr.hidden = true;
+    if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    importText.focus();
+  });
+  document.getElementById("importCancel").addEventListener("click", () => dlg.close ? dlg.close() : dlg.removeAttribute("open"));
+  document.getElementById("importFile").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => { importText.value = String(reader.result); };
+    reader.readAsText(f);
+  });
+  document.getElementById("importOk").addEventListener("click", () => {
+    try {
+      const s = parseStyle(importText.value);
+      loadStyle(s);
+      if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
+      toast("Imported " + s.name);
+    } catch (err) {
+      importErr.textContent = err.message;
+      importErr.hidden = false;
+    }
+  });
+
+  // keyboard shortcuts
+  document.addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (["input", "textarea", "select"].includes(tag) || (dlg.open)) return;
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "Z")) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === "y" || k === "Y")) { e.preventDefault(); redo(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", h: "flipH", H: "flipH", v: "flipV", V: "flipV" };
+    if (map[k]) { e.preventDefault(); applyOp(map[k]); return; }
+    if (k === "p" || k === "P") ui.tool = "pencil";
+    else if (k === "e" || k === "E") ui.tool = "eraser";
+    else if (k === "f" || k === "F") ui.tool = "fill";
+    else if (k === "g" || k === "G") { ui.grid = !ui.grid; drawEditor(); }
+    else if (k === " ") { e.preventDefault(); setAnimate(!ui.animate); return; }
+    else return;
+    updateToolButtons();
+    save();
+  });
+
+  // follow the system light/dark theme
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => { readColors(); drawEditor(); };
+    if (mq.addEventListener) mq.addEventListener("change", onScheme); else if (mq.addListener) mq.addListener(onScheme);
+  }
+}
+
+/* ===========================================================================
+   Start
+   =========================================================================== */
+load();
+buildEditor();
+initControls();
+refreshAll();
+setAnimate(ui.animate);
+</script>
+</body>
+</html>
