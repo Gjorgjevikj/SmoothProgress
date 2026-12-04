@@ -110,7 +110,7 @@ SmoothProgressBar bar(barDisplay, length, col, row, id);
                        │          │       │    │    └ 0..3, different for every bar on this LCD (default 0)
                        │          │       │    └ row of the first character (0 = top row)
                        │          │       └ column of the first character (0 = leftmost)
-                       │          └ length in characters (2..63)
+                       │          └ length in characters (2..40)
                        └ an LCD object: your LCD + a style
 ```
 
@@ -186,16 +186,18 @@ By default, every `showProgress...` call sends **all** characters of the bar to 
 | Bytes sent per update, 16-character bar | ~26 | ~9 |
 | Bytes sent per update, 40-character bar | ~50 | ~9 |
 | Bytes sent when the value did not change | ~26 to 50 | 0 |
-| Extra RAM | none | 5 bytes per bar + 1 per display on AVR (8 bytes per bar on 32-bit boards) |
-| Extra flash (Uno) | none | about 250 to 350 bytes |
+| Extra RAM | none | 1 byte per bar on AVR (none on 32-bit boards, where it fits in padding) |
+| Extra flash (Uno) | none | from about 120 bytes less to 70 bytes more, depending on the sketch (slightly less on ESP32 and STM32) |
 
-The bar is redrawn completely after `setStyle()`, `begin()`, `setPosition()` and `setLength()`. If anything else writes over the bar on the screen, such as `lcd.clear()` or `lcd.print()`, call `bar.invalidate()` so that the next update redraws it completely:
+The saving is for bars that stay in place: after `setPosition()` or `setLength()` the next update redraws the whole bar. If anything else writes over the bar on the screen, such as `lcd.clear()` or `lcd.print()`, call `bar.invalidate()` so that the next update redraws it completely:
 
 ```cpp
 lcd.clear();
 bar.invalidate();          // the screen no longer shows the bar
 bar.showProgressPct(p);    // draws the whole bar again
 ```
+
+After `barDisplay.setStyle(...)`, the shared characters change on the screen immediately, and each bar's growing edge (its partial character) changes on its next value change. Call `bar.invalidate()` as well if the bar may be shown again at the **same** value, or when switching between a horizontal and a vertical style.
 
 `invalidate()` also compiles (and does nothing) without the define, so a sketch can switch the option on and off freely.
 
@@ -225,7 +227,7 @@ barDisplay.setStyle(inPROGMEM(barStyle1));       // also when changing styles
 | Your own `lcd.createChar` characters disappear | The bars use custom characters 0..3 plus 4+id. With only bar 0, characters 5, 6 and 7 are free (see the `SinglePBudc` example). Libraries such as BigNumbers or LCDGraph also use them and will clash. |
 | A vertical bar is drawn in the wrong place | `row` is the **bottom** of a vertical bar. It must be at least `length - 1`. |
 | Display flickers or the sketch is slow | Each call redraws the whole bar. Only call `showProgress...` when the value changes, or use the [optimized display](#faster-updates-optimized-display) option. |
-| With `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`, parts of the bar are missing after `lcd.clear()` | Call `bar.invalidate()` after clearing or printing over the bar. |
+| With `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`, parts of the bar are missing after `lcd.clear()`, or its edge keeps the old style after `setStyle()` | Call `bar.invalidate()` after clearing or printing over the bar, and after changing the style. |
 | Old number digits stay on screen (`100%` then `99%%`) | Print a few spaces after the number, or use `sprintf(buf, "%3d%%", p)`. |
 | Compile error about `LCD` being defined twice | Another library (e.g. New LiquidCrystal) also defines `LCD`. Put `#define SMOOTH_PROGRESS_NO_LEGACY_NAMES` before `#include <SmoothProgress.h>` and use `SmoothProgressDisplay` instead of `LCD`. |
 
