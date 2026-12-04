@@ -883,10 +883,10 @@ function clampPlacement() {
     ui.row = clampInt(ui.row, ui.len - 1, rows - 1);
     lenIn.max = rows; colIn.max = cols - 1; rowIn.min = ui.len - 1; rowIn.max = rows - 1;
   } else {
-    ui.len = clampInt(ui.len, 2, Math.min(cols, 63));
+    ui.len = clampInt(ui.len, 2, Math.min(cols, 40));
     ui.col = clampInt(ui.col, 0, cols - ui.len);
     ui.row = clampInt(ui.row, 0, rows - 1);
-    lenIn.max = Math.min(cols, 63); colIn.max = cols - ui.len; rowIn.min = 0; rowIn.max = rows - 1;
+    lenIn.max = Math.min(cols, 40); colIn.max = cols - ui.len; rowIn.min = 0; rowIn.max = rows - 1;
   }
   lenIn.value = ui.len; colIn.value = ui.col; rowIn.value = ui.row;
   return null;

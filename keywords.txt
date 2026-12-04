@@ -38,6 +38,7 @@ size	KEYWORD2
 showProgress	KEYWORD2
 showProgressPct	KEYWORD2
 showProgressRange	KEYWORD2
+invalidate	KEYWORD2
 
 ######################################
 # Constants (LITERAL1)
@@ -54,3 +55,4 @@ Horizontal	LITERAL1
 Vertical	LITERAL1
 BAR_STYLES_IN_PROGMEM	LITERAL1
 SMOOTH_PROGRESS_NO_LEGACY_NAMES	LITERAL1
+SMOOTH_PROGRESS_OPTIMIZED_DISPLAY	LITERAL1

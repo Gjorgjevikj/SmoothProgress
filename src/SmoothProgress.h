@@ -29,10 +29,28 @@ shared by all bars on one display (blank middle, full middle, begin edge, end ed
 the partially filled "growing edge" of bar `id`. Hence: at most 4 bars per display, and all bars on
 one display share the same style.
 
+Optimized display updates (optional):
+By default every showProgress call sends all characters of the bar to the LCD. Define
+SMOOTH_PROGRESS_OPTIMIZED_DISPLAY before including this header and each bar remembers what it
+shows, so a call only sends the characters that changed (usually 1 or 2), and nothing at all when
+the value is the same. This is much faster, especially over I2C. Each bar remembers only the value
+it shows (1 byte of RAM), and the flash size stays about the same:
+\code
+    #define SMOOTH_PROGRESS_OPTIMIZED_DISPLAY   // BEFORE including SmoothProgress.h
+    #include <SmoothProgress.h>
+\endcode
+Only bars that stay in place profit: setPosition() and setLength() make the next update redraw the
+whole bar. If anything else overwrites the bar on the screen (e.g. lcd.clear() or lcd.print()), call
+bar.invalidate() so the next showProgress redraws it completely. After setStyle() the shared
+characters change on the screen at once, and each bar's partial character on its next value change;
+call bar.invalidate() too if the bar may be shown again at the same value, or when switching between
+horizontal and vertical styles.
+
 Known limitations:
  - at most 4 independent progress bars per display (ids 0..3)
  - all progress bars on one LCD share the same style
- - every showProgress call redraws all characters of the bar (call it only when the value changes)
+ - without SMOOTH_PROGRESS_OPTIMIZED_DISPLAY, every showProgress call redraws all characters of the
+   bar (call it only when the value changes)
  - conflicts with other libraries that also use the user-definable characters
 
 This library is distributed in the hope that it will be useful, but
@@ -162,7 +180,8 @@ public:
 
     /// <summary>
     /// Changes the style of all progress bars on this display (stored in RAM) and reloads the characters.
-    /// The bars change appearance on their next showProgress call.
+    /// The bars change appearance on their next showProgress call. With SMOOTH_PROGRESS_OPTIMIZED_DISPLAY,
+    /// call invalidate() on a bar that may be shown again at the same value (see the file header).
     /// </summary>
     /// <param name="bs">barstyle structure stored in RAM</param>
     void setStyle(const barstyle& bs)
@@ -352,8 +371,8 @@ public:
     {
         EdgeChars = 2,   // every bar has a begin and an end character
         MinLength = 2,   // shortest possible bar, in characters
-        MaxLength = 63,  // longest possible bar, in characters (6-bit field)
-        MaxColumn = 63,  // highest column (6-bit field)
+        MaxLength = 40,  // longest possible bar, in characters (the widest HD44780 line is 40)
+        MaxColumn = 39,  // highest column (the widest HD44780 line has columns 0..39)
         MaxRow    = 3,   // highest row (2-bit field), i.e. up to 4-line displays
         MaxBars   = 4    // bars per display, ids 0..3
     };
@@ -361,8 +380,8 @@ public:
     /// <summary>
     /// Constructs the position/size of a progress bar
     /// </summary>
-    /// <param name="length">length in characters, 2..63 (clamped to this range)</param>
-    /// <param name="col">column of the first character, 0..63</param>
+    /// <param name="length">length in characters, 2..40 (clamped to this range)</param>
+    /// <param name="col">column of the first character, 0..39</param>
     /// <param name="row">row of the first character, 0..3</param>
     /// <param name="id">bar id 0..3 (selects the CGRAM slot 4+id)</param>
     BarPos(byte length, byte col, byte row, byte id = 0)
@@ -371,10 +390,11 @@ public:
     /// <summary>
     /// Sets the length of the progress bar
     /// </summary>
-    /// <param name="length">length in characters, clamped to 2..63</param>
+    /// <param name="length">length in characters, clamped to 2..40</param>
     inline void setLength(int length)
     {
         par.len = clampLength(length);
+        invalidate();
     }
 
     /// <summary>
@@ -391,12 +411,13 @@ public:
     /// a horizontal bar, the BOTTOM one of a vertical bar. The bar is drawn there on the next showProgress
     /// call; the old position is not erased (use lcd.clear() or print spaces over it).
     /// </summary>
-    /// <param name="col">column 0..63</param>
+    /// <param name="col">column 0..39</param>
     /// <param name="row">row 0..3</param>
     inline void setPosition(byte col, byte row)
     {
         par.col = col;
         par.row = row;
+        invalidate();
     }
 
     /// <returns>the column of the first character of the bar</returns>
@@ -417,6 +438,20 @@ public:
         return par.id;
     }
 
+    /// <summary>
+    /// Forces a complete redraw of the bar on the next showProgress call. Needed only with
+    /// SMOOTH_PROGRESS_OPTIMIZED_DISPLAY, after something else wrote over the bar on the screen
+    /// (lcd.clear(), lcd.print(), ...), or after setStyle() if the bar may be shown again at the
+    /// same value. setPosition() and setLength() do it automatically. Without
+    /// SMOOTH_PROGRESS_OPTIMIZED_DISPLAY this does nothing.
+    /// </summary>
+    inline void invalidate()
+    {
+#ifdef SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+        lastVal = NotDrawn;
+#endif
+    }
+
 protected:
     static byte clampLength(int length)
     {
@@ -426,11 +461,27 @@ protected:
     // packed into 2 bytes; out-of-range values are truncated by the bit widths
     struct ProgBarPar
     {
-        byte col : 6; // column of the first character, 0..63
+        byte col : 6; // column of the first character, 0..39 (MaxColumn)
         byte row : 2; // row of the first character, 0..3
-        byte len : 6; // length in characters, 2..63
+        byte len : 6; // length in characters, 2..40 (MaxLength)
         const byte id : 2; // bar id, 0..3
     } par;
+#ifdef SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+    // The value shown by the last update (in pixels, as passed to showProg). This is all a bar
+    // remembers: the old and the new value give the characters that changed. One byte is enough:
+    // a horizontal bar is at most MaxLength = 40 characters (40*5 = 200 pixels), a vertical one at
+    // most 4 rows (4*8 = 32). NotDrawn means "unknown, redraw completely"; it is also used for a
+    // value that does not fit (only a vertical bar longer than any display, up to 40*8 = 320, can
+    // produce one), which then simply is not optimized.
+    enum : uint8_t { NotDrawn = 255 };
+    uint8_t lastVal = NotDrawn;
+
+    // Remembers `val` as the value on the screen (NotDrawn if it does not fit in a byte)
+    inline void rememberVal(int val)
+    {
+        lastVal = (val >= 0 && val < NotDrawn) ? (uint8_t)val : (uint8_t)NotDrawn;
+    }
+#endif
 };
 
 /// <summary>
@@ -445,7 +496,7 @@ public:
     /// Creates a progress bar (nothing is drawn until showProgress/showProgressPct is called)
     /// </summary>
     /// <param name="disp">the BarDisplay (LCD) object the bar is drawn on</param>
-    /// <param name="length">length in characters, 2..63 (clamped). Horizontal: width; vertical: height</param>
+    /// <param name="length">length in characters, 2..40 (clamped). Horizontal: width; vertical: height</param>
     /// <param name="col">column of the FIRST character, 0-based (same order as lcd.setCursor(col, row))</param>
     /// <param name="row">row of the FIRST character, 0..3. For a vertical bar this is the BOTTOM row,
     ///                   so it must be at least length-1, or the bar runs off the top of the screen</param>
@@ -469,7 +520,8 @@ public:
     /// Draws the bar filled with `val` pixels (left to right, or bottom to top for vertical bars)
     /// </summary>
     /// <param name="val">filled pixels, 0..size(); values outside this range are clamped</param>
-    /// <remarks>Redraws all characters of the bar on every call</remarks>
+    /// <remarks>Redraws all characters of the bar on every call, unless SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+    /// is defined (then only the characters that changed are sent)</remarks>
     void showProgress(int val)
     {
         const int maxVal = (int)size();
@@ -482,7 +534,8 @@ public:
     /// Draws the bar filled to `pct` percent
     /// </summary>
     /// <param name="pct">0..100; values outside this range are clamped</param>
-    /// <remarks>Redraws all characters of the bar on every call</remarks>
+    /// <remarks>Redraws all characters of the bar on every call, unless SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+    /// is defined (then only the characters that changed are sent)</remarks>
     void showProgressPct(int pct)
     {
         if (pct < 0) pct = 0;
@@ -514,6 +567,7 @@ public:
     }
 
 protected:
+#ifndef SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
     /// <summary>
     /// Draws the bar on the LCD:  [begin][full ... full][partial][blank ... blank][end]
     /// </summary>
@@ -591,6 +645,110 @@ protected:
             lcd.setCursor(par.col, --crow);
         lcd.write((val > (len - 1) * cellDim) ? partialChar : (byte)BarDisplayT::ProgBarCharEnd);
     }
+
+#else // SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+
+    // Which part of the style the partial character (CGRAM slot 4+id) is made of.
+    enum PartialPart : byte { NoPartial, PartialStart, PartialMiddle, PartialEnd };
+
+    /// <summary>
+    /// Finds where the growing edge of the bar is for `val` and the fill mask of that character
+    /// (the same masks the default showProg() uses).
+    /// </summary>
+    /// <returns>the part of the style the partial character is made of, or NoPartial</returns>
+    static PartialPart partialFor(int val, int len, byte cellDim, bool vertical, uint8_t& mask)
+    {
+        const uint8_t all = vertical ? barstyle::AllRows : barstyle::AllCols;
+        mask = all << (cellDim - (val % cellDim));
+        if (val < cellDim)
+            return PartialStart;
+        if (val > (len - 1) * cellDim)
+        {
+            if (val >= len * cellDim)
+                mask = all;
+            return PartialEnd;
+        }
+        if (val % cellDim)
+            return PartialMiddle;
+        return NoPartial; // the edge falls exactly between two middle characters
+    }
+
+    /// <summary>
+    /// The character code shown in character `i` (0 = begin ... len-1 = end) of a bar filled to `val`
+    /// </summary>
+    static byte cellCode(int val, int i, int len, byte cellDim, byte partialChar)
+    {
+        if (i == 0)
+            return (val < cellDim) ? partialChar : (byte)BarDisplayT::ProgBarCharBegin;
+        if (i == len - 1)
+            return (val > (len - 1) * cellDim) ? partialChar : (byte)BarDisplayT::ProgBarCharEnd;
+        if (val >= (i + 1) * cellDim)
+            return (byte)BarDisplayT::ProgBarCharFull;
+        if (val > i * cellDim)
+            return partialChar;
+        return (byte)BarDisplayT::ProgBarCharBlank;
+    }
+
+    /// <summary>
+    /// Draws the bar on the LCD:  [begin][full ... full][partial][blank ... blank][end],
+    /// sending only what differs from the previous call: the partial character's bitmap when it
+    /// changed, and only the characters whose code changed.
+    /// </summary>
+    /// <param name="val">filled pixels counted from the outer edge of the frame (i.e. including startOffset)</param>
+    /// <param name="id">the id of the progress bar 0..3, selects CGRAM slot ProgBarCharPartial+id</param>
+    void showProg(int val, byte id)
+    {
+        const barstyle::bspar barStylePar = barDisp.stylePar();
+        const bool vertical = barStylePar.dir;
+        const byte cellDim = vertical ? barstyle::CharPatRows : barstyle::CharPatCols;
+        const byte partialChar = BarDisplayT::ProgBarCharPartial + id;
+        const int len = par.len;
+
+        // What is on the screen is known if the bar was drawn before and not moved, resized or
+        // invalidated since (those reset lastVal to NotDrawn).
+        const bool known = lastVal != NotDrawn;
+        if (known && val == lastVal)
+            return;
+
+        // The partial character is rebuilt on every change, so it also picks up a new style
+        // (setStyle() reloads only the 4 shared characters). Characters already showing it on the
+        // screen change with it, without being sent again.
+        uint8_t mask;
+        const PartialPart part = partialFor(val, len, cellDim, vertical, mask);
+        bool cgramWritten = false;
+        if (part != NoPartial)
+        {
+            const barstyle& bs = barDisp.getStyle();
+            barDisp.makeChar(partialChar, part == PartialStart ? bs.startMask
+                                        : (part == PartialMiddle ? bs.middleMask : bs.endMask), mask);
+            cgramWritten = true;
+        }
+
+        // The characters whose code changed. Horizontally, consecutive characters need only one
+        // setCursor (the LCD advances the cursor after each write); vertically, the bar grows upwards
+        // from row par.row, so every character needs its own.
+        auto& lcd = barDisp.display();
+        int cursorAt = -1; // index of the bar character the LCD cursor is at, -1 = unknown
+        for (int i = 0; i < len; i++)
+        {
+            const byte code = cellCode(val, i, len, cellDim, partialChar);
+            if (known && code == cellCode(lastVal, i, len, cellDim, partialChar))
+                continue;
+            if (vertical)
+                lcd.setCursor(par.col, (byte)(par.row - i));
+            else if (i != cursorAt)
+                lcd.setCursor(par.col + i, par.row);
+            lcd.write(code);
+            cursorAt = i + 1;
+        }
+        // createChar leaves the LCD writing to character memory: get back to the screen memory so
+        // that a following lcd.print() does not overwrite the custom characters.
+        if (cgramWritten && cursorAt < 0)
+            lcd.setCursor(par.col, par.row);
+
+        rememberVal(val);
+    }
+#endif // SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
 
     const BarDisplayT& barDisp; // the display/style the bar is drawn on
 };
