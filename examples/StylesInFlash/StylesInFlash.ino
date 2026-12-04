@@ -15,6 +15,7 @@
 #include <LiquidCrystal_I2C.h> 
 
 // then include the Smooth progress bars library
+#define SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
 #include <SmoothProgress.h>
 
 // SmoothProgress supports different styles, each stored in separate .h file that should be included next
@@ -46,17 +47,74 @@ static const PROGMEM struct barstyle
 // to store it in SRAM
 myBarStyle = { 
     {
-        {B00000, B00000, B00001, B00010, B00001, B00000, B00000, B00000},  // leftANDmask
-        {B00001, B00010, B00100, B01000, B01000, B00100, B00010, B00001}}, // leftORmask
+        { // startANDmask - fill area (left)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b01100,  // .##..
+            0b11110,  // ####.
+            0b11110,  // ####.
+            0b01100,  // .##..
+            0b00000,  // .....
+            0b00000   // .....
+        },
+        { // startORmask - frame (left)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000   // .....
+        }
+    },
     {
-        {B00000, B00000, B10000, B01000, B10000, B00000, B00000, B00000},  // rightANDmask
-        {B10000, B01000, B00100, B00010, B00010, B00100, B01000, B10000}}, // rightORmask
+        { // endANDmask - fill area (right)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b01100,  // .##..
+            0b11110,  // ####.
+            0b11110,  // ####.
+            0b01100,  // .##..
+            0b00000,  // .....
+            0b00000   // .....
+        },
+        { // endORmask - frame (right)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000   // .....
+        }
+    },
     {
-        {B00000, B01010, B10101, B01010, B10101, B01010, B10101, B00000},  // middleANDmask
-        {B10101, B00000, B00000, B00000, B00000, B00000, B00000, B10101}}, // middleORmask
-    3, // left offset, 
-    3, // right offset
-    0  // orientation = horizontal
+        { // middleANDmask - fill area (middle)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b01100,  // .##..
+            0b11110,  // ####.
+            0b11110,  // ####.
+            0b01100,  // .##..
+            0b00000,  // .....
+            0b00000   // .....
+        },
+        { // middleORmask - frame (middle)
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000,  // .....
+            0b00000   // .....
+        }
+    },
+    0, // startOffset: unfillable pixels at the left
+    0, // endOffset: unfillable pixels at the right
+    0  // orientation: 0 = horizontal, 1 = vertical
 };
 
 void setup()
@@ -75,6 +133,8 @@ void setup()
 }
 
 int b1 = 0, b2 = 0;
+int change = 1;
+int cc=0;
 char buffer[16];
 
 void loop()
@@ -85,24 +145,30 @@ void loop()
     sprintf(buffer, "%3d%%", b2);
     lcd.setCursor(12, 1);                      // move cursor to top left
     lcd.print(buffer);                         // print the string on the display
+    cc++;
 
     spb1.showProgressPct(b1);
-    spb2.showProgressPct(b2);
+    spb2.showProgressPct(b2%100);
 
-    b1++;
-    b2+=2;
-    if (b1 > 100)
+    b1+=change;
+    b2+=change*7;
+    if (b1 > 100 || b1 < 0)
     {
-        b1 = 0;
+        change=-change;
+        b2=change>0?0:100;
+    }
+    if (b2 < 0)
+        b2 = 100;
+
+    delay(50);
+    if(cc%100==0)
+    {
         // you can change the style while the progress bars are running
         if (&dispA.getStyle() == &barStyle4)
             dispA.setStyle(inPROGMEM(myBarStyle));
         else
             dispA.setStyle(inPROGMEM(barStyle4));
-    }
-    if (b2 > 100)
-        b2 = 0;
 
-    delay(50);
+    }
 }
 
