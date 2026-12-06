@@ -16,6 +16,7 @@
 
 // then include the Smooth progress bars library
 #define SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+//#define SMOOTH_PROGRESS_GAP 1
 #include <SmoothProgress.h>
 
 // SmoothProgress supports different styles, each stored in separate .h file that should be included next
@@ -128,6 +129,16 @@ void setup()
     dispA.begin();
 
     delay(2000);
+    lcd.clear();
+
+
+    int pbs = spb1.size();
+    for(int i = 0; i<=pbs; i++)
+    {
+        spb1.showProgress(i);
+        delay(500);
+    }
+    delay(500);
     lcd.clear();
 }
 
