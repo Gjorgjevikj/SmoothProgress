@@ -155,7 +155,7 @@ void loop()
         sprintf(buffer, "%3d%%", val[i]);
         lcd2.setCursor(6 + (i / 2) * 5 - i / 2, (i % 2) * 2);   
         lcd2.print(buffer);                           
-        dtostrf(3.2 + val[i] / 100.0, 4, 2, buffer);
+        sprintf(buffer, "%d.%02d", (320 + val[i]) / 100, (320 + val[i]) % 100); // 3.20..4.20 (no dtostrf: not on every core)
         lcd2.setCursor(1 + (i / 2) * 14, (i % 2) * 2 + 1);   
         lcd2.print(buffer);                           
         lcd2.print('v');                           

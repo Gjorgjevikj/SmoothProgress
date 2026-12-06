@@ -44,31 +44,31 @@ void setup()
 }
 
 int mc = 0;
-int p1 = 0, p2 = 0, p3 = 0, p4 = 0;
+int pct1 = 0, pct2 = 0, pct3 = 0, pct4 = 0;
 
 void loop()
 {
-    spb0.showProgressPct(p1);
-    spb1.showProgressPct(p2);
-    spb2.showProgressPct(p3);
-    spb3.showProgressPct(p4);
+    spb0.showProgressPct(pct1);
+    spb1.showProgressPct(pct2);
+    spb2.showProgressPct(pct3);
+    spb3.showProgressPct(pct4);
 
-    p1 = (mc++)%101;
+    pct1 = (mc++)%101;
     if (mc % 2 == 0)
-        p2++;
+        pct2++;
     if (mc % 3 == 0)
-        p3++;
+        pct3++;
     if (mc % 5 == 0)
-        p4++;
+        pct4++;
 
-    if (p1 > 100)
-        p1 = 0;
-    if (p2 > 100)
-        p2 = 0;
-    if (p3 > 100)
-        p3 = 0;
-    if (p4 > 100)
-        p4 = 0;
+    if (pct1 > 100)
+        pct1 = 0;
+    if (pct2 > 100)
+        pct2 = 0;
+    if (pct3 > 100)
+        pct3 = 0;
+    if (pct4 > 100)
+        pct4 = 0;
 
     delay(5);
 }

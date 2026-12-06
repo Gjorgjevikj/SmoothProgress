@@ -44,16 +44,16 @@ SmoothProgress has no wiring of its own. Connect the LCD the way your LCD librar
 
 **I2C backpack** (most common):
 
-| LCD backpack | Uno / Nano | Mega | ESP8266 (NodeMCU) | ESP32 |
-|---|---|---|---|---|
-| SDA | A4 | 20 | D2 (GPIO4) | GPIO21 |
-| SCL | A5 | 21 | D1 (GPIO5) | GPIO22 |
-| VCC | 5V | 5V | see note | see note |
-| GND | GND | GND | GND | GND |
+| LCD backpack | Uno / Nano | Mega | ESP8266 (NodeMCU) | ESP32 | Raspberry Pi Pico |
+|---|---|---|---|---|---|
+| SDA | A4 | 20 | D2 (GPIO4) | GPIO21 | GP4 (pin 6) |
+| SCL | A5 | 21 | D1 (GPIO5) | GPIO22 | GP5 (pin 7) |
+| VCC | 5V | 5V | see note | see note | VBUS (pin 40), see note |
+| GND | GND | GND | GND | GND | GND |
 
 The usual I2C address is `0x27`, sometimes `0x3F`.
 
-> **3.3 V boards (ESP8266, ESP32):** most 1602/2004 LCDs are 5 V parts. Power them from 5 V and use a level shifter on SDA/SCL, or buy a 3.3 V LCD.
+> **3.3 V boards (ESP8266, ESP32, Raspberry Pi Pico):** most 1602/2004 LCDs are 5 V parts. Power them from 5 V and use a level shifter on SDA/SCL, or buy a 3.3 V LCD.
 
 **Direct (parallel, 4-bit) wiring**, as used in the `BasicProgress` example: RS→12, E→11, D4→5, D5→4, D6→3, D7→2, RW→GND, a 10 kΩ potentiometer on V0 for contrast, and a 220 Ω resistor for the backlight. See the [Arduino LCD guide](https://docs.arduino.cc/learn/electronics/lcd-displays).
 

@@ -78,7 +78,7 @@ void loop()
             val[i] = min(max(j + i * 10, 0), 100);
             bat[style][i].showProgressPct(val[i]);
             sprintf(bufferp, "%3d%%", val[i]);
-            dtostrf(3.2 + val[i] / 100.0, 4, 2, bufferv);
+            sprintf(bufferv, "%d.%02d", (320 + val[i]) / 100, (320 + val[i]) % 100); // 3.20..4.20 (no dtostrf: not on every core)
             if (style==0)
             {
                 lcd.setCursor(6+(i/2)*5-i/2, (i % 2) * 2);  
