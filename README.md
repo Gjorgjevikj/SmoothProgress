@@ -22,6 +22,7 @@ A normal character LCD can only show whole characters, so a plain progress bar j
 - [Choosing a style](#choosing-a-style)
 - [API summary](#api-summary)
 - [Faster updates: optimized display](#faster-updates-optimized-display)
+- [Dials: a moving pointer](#dials-a-moving-pointer)
 - [Saving RAM: styles in flash](#saving-ram-styles-in-flash)
 - [Troubleshooting](#troubleshooting)
 - [Examples](#examples)
@@ -201,6 +202,41 @@ After `barDisplay.setStyle(...)`, the shared characters change on the screen imm
 
 `invalidate()` also compiles (and does nothing) without the define, so a sketch can switch the option on and off freely.
 
+## Dials: a moving pointer
+
+`SmoothDialBar` draws a pointer gliding along a scale, like the tuning dial of an old radio, instead of a filling bar. It has the same constructor and `showProgress` / `showProgressPct` / `showProgressRange` methods as `SmoothProgressBar`:
+
+```cpp
+#include <BarStyleDial.h>                          // T-shaped pointer over a dotted scale
+LCD barDisplay(lcd, barStyleDial);
+SmoothDialBar dial(barDisplay, 16, 0, 1);          // length 16, column 0, row 1, id 0
+dial.showProgressRange(frequency, 880, 1080);      // pointer position for 88.0 .. 108.0 MHz
+```
+
+```
+[begin][blank][blank][left part][right part][blank][blank][end]
+```
+
+- The **pointer** is the style's middle AND mask (one character at most, 5x8 pixels); the **scale** is the begin, blank middle and end characters. The pointer moves one pixel at a time, so it is usually split over two characters.
+- A dial uses **two** CGRAM slots, 4+id and 5+id: use id 0..2, and do not give the next id to another bar on the same display (a dial with id 0 and a progress bar with id 2 is fine).
+- Vertical styles (`BarStyleDialV.h`) move the pointer upwards from the bottom character.
+- Works with `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`: a move sends only the pointer's 1 or 2 characters, plus the ones it left.
+
+**The gaps between characters.** On a real LCD there is a gap of about one pixel between neighbouring characters. By default the pointer ignores it and jumps from the last pixel column of one character straight to the first of the next. Define `SMOOTH_PROGRESS_DIAL_GAP 1` to count the gap as one (invisible) pixel position, so the pointer moves at an even speed across character borders:
+
+```cpp
+#define SMOOTH_PROGRESS_DIAL_GAP 1          // BEFORE including SmoothProgress.h
+```
+
+```
+SMOOTH_PROGRESS_DIAL_GAP 0 (default): 5 steps per character
+#####|.....  .####|#....  ..###|##...  ...##|###..  ....#|####.  .....|#####
+SMOOTH_PROGRESS_DIAL_GAP 1: 6 steps per character, one pixel column hides in the gap
+#####|.....  .####|.....  ..###|#....  ...##|##...  ....#|###..  .....|####.  .....|#####
+```
+
+With the gap counted, `size()` is (length-1)*6 instead of (length-1)*5 positions (vertically *9 instead of *8). See [examples/DialBar](examples/DialBar/DialBar.ino).
+
 ## Saving RAM: styles in flash
 
 Each style uses 49 bytes of RAM. On an Uno (2 KB RAM) you can keep styles in flash instead:
@@ -247,6 +283,7 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 | [SinglePBudc](https://wokwi.com/projects/340163109423415890) | ⭐⭐ | Using the free custom characters next to a bar |
 | [StylesInFlash](https://wokwi.com/projects/340162932171080276) | ⭐⭐⭐ | Styles in flash memory and a custom style |
 | [MultipleDisplays](https://wokwi.com/projects/340166928469328468) | ⭐⭐⭐ | Three LCDs at once with the hd44780 library |
+| `DialBar` | ⭐⭐ | A radio tuning dial: a pointer gliding along a scale |
 
 ### More screenshots
 
@@ -256,12 +293,12 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 
 ## Limitations
 
-- At most 4 independent bars per display (the LCD has only 8 custom characters).
+- At most 4 independent bars per display (the LCD has only 8 custom characters); a dial counts as two.
 - All bars on one display share the same style.
 - By default every update redraws the whole bar, which is slow on these displays, so update only on change (or use the [optimized display](#faster-updates-optimized-display) option).
 - Conflicts with other libraries that use the custom characters (e.g. [BigNumbers](https://github.com/seanauff/BigNumbers), [LCDGraph](https://github.com/jgOhYeah/LCDGraph)).
 
-Ideas for the future: linear gauge/slider mode.
+Ideas for the future: slider mode.
 
 ## License
 

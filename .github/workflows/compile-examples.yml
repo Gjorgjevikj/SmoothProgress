@@ -48,6 +48,7 @@ jobs:
             - ./examples/TwoPB_i2c
             - ./examples/VerticalProgressBar
             - ./examples/VerticalProgressBarTemp
+            - ./examples/DialBar
           # Install the Arduino LCD libraries from the repository
           libraries: |
             - source-path: ./

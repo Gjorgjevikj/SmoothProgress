@@ -46,8 +46,17 @@ characters change on the screen at once, and each bar's partial character on its
 call bar.invalidate() too if the bar may be shown again at the same value, or when switching between
 horizontal and vertical styles.
 
+Dials (DialBar / SmoothDialBar):
+A pointer moving along a scale, like the tuning dial of an old radio:
+    [begin][blank][blank][left part][right part][blank][blank][end]
+The pointer image is the middle AND mask of the style (one character at most) and moves one pixel at a
+time, so it is usually split over two characters, which use CGRAM slots 4+id and 5+id. Define
+SMOOTH_PROGRESS_DIAL_GAP 1 to count the ~1 pixel gap between the characters of a real display as part of
+the scale (the pointer's pixels are invisible while in it), so the motion looks even. See
+examples/DialBar and the styles BarStyleDial.h / BarStyleDialV.h.
+
 Known limitations:
- - at most 4 independent progress bars per display (ids 0..3)
+ - at most 4 independent progress bars per display (ids 0..3); a dial takes two ids
  - all progress bars on one LCD share the same style
  - without SMOOTH_PROGRESS_OPTIMIZED_DISPLAY, every showProgress call redraws all characters of the
    bar (call it only when the value changes)
@@ -286,7 +295,49 @@ public:
         disp.createChar(udChr, t);
     }
 
+    // The part of a bar a character is in (selects its background in makeOverlayChar)
+    enum CellKind : byte { CellBegin, CellMiddle, CellEnd };
+
+    /// <summary>
+    /// Creates a character showing the background of one part of the bar with extra pixels on top,
+    /// as used by DialBar. The backgrounds are the shared characters loaded by begin(): the begin
+    /// character (start AND|OR), the blank middle (middle OR) and the end character (end OR).
+    /// </summary>
+    /// <param name="udChr">character code (CGRAM slot) 0..7</param>
+    /// <param name="kind">CellBegin, CellMiddle or CellEnd</param>
+    /// <param name="overlay">pixels to add, one byte per pixel row (in RAM)</param>
+    void makeOverlayChar(byte udChr, byte kind, const uint8_t overlay[barstyle::CharPatRows]) const
+    {
+        uint8_t t[2][barstyle::CharPatRows];
+        readMasks(t, kind == CellBegin ? barStyle->startMask : (kind == CellEnd ? barStyle->endMask : barStyle->middleMask));
+        for (byte i = 0; i < barstyle::CharPatRows; i++)
+        {
+            t[barstyle::ORmask][i] |= overlay[i] | (kind == CellBegin ? t[barstyle::ANDmask][i] : 0);
+        }
+        disp.createChar(udChr, t[barstyle::ORmask]);
+    }
+
+    /// <summary>
+    /// Copies the middle AND mask of the style (the pointer image of a DialBar) to RAM
+    /// </summary>
+    /// <param name="out">8 bytes, one per pixel row</param>
+    void readPointer(uint8_t out[barstyle::CharPatRows]) const
+    {
+        uint8_t t[2][barstyle::CharPatRows];
+        readMasks(t, barStyle->middleMask);
+        memcpy(out, t[barstyle::ANDmask], barstyle::CharPatRows);
+    }
+
 protected:
+    // Copies both masks of one part of the style to RAM
+    void readMasks(uint8_t out[2][barstyle::CharPatRows], const uint8_t xMask[2][barstyle::CharPatRows]) const
+    {
+        if (styleMemPlacement == SmoothProgressMem::InRAM)
+            memcpy(out, xMask, 2 * barstyle::CharPatRows);
+        else
+            memcpy_P(out, xMask, 2 * barstyle::CharPatRows);
+    }
+
     /// <summary>
     /// Builds the bitmap of a partially filled character:
     ///   pixel = (filled AND inside-the-frame) OR frame
@@ -753,9 +804,231 @@ protected:
     const BarDisplayT& barDisp; // the display/style the bar is drawn on
 };
 
+// Pixels between two neighbouring characters that DialBar counts as part of the scale (see DialBar).
+// 0: the pointer jumps straight from the last pixel column (row) of one character to the first of the
+//    next, as if the characters touched.
+// 1: the pointer also moves through the (about 1 pixel wide) gap between the characters of a real
+//    display, where its pixels are invisible. The motion then looks even across character borders.
+// Define it BEFORE including SmoothProgress.h, e.g.  #define SMOOTH_PROGRESS_DIAL_GAP 1
+#ifndef SMOOTH_PROGRESS_DIAL_GAP
+#define SMOOTH_PROGRESS_DIAL_GAP 0
+#endif
+
+/// <summary>
+/// A dial (like the frequency pointer of an old radio): a pointer moving along a scale.
+/// Usually used through the typedef `SmoothDialBar`.
+///
+///     [begin][blank][blank][left part][right part][blank][blank][end]
+///
+/// The pointer image is the middle AND mask of the style (at most one character, 5x8 pixels); the scale
+/// is the shared characters (begin, blank middle, end). The pointer moves one pixel at a time, so it is
+/// usually split over two neighbouring characters; those two are built from the background of their
+/// part of the bar with the shifted pointer on top. Vertical styles move the pointer upwards.
+///
+/// A dial needs TWO CGRAM slots: 4+id and 5+id, so use id 0..2, and an id one higher than a dial's
+/// id must not be used by another bar on the same display (e.g. a dial with id 0 and a progress bar
+/// with id 2). The style's startOffset/endOffset keep the pointer that many pixels away from the outer
+/// edges of the begin/end characters.
+/// </summary>
+/// <typeparam name="BarDisplayT">the BarDisplay class of the display it is drawn on</typeparam>
+template < class BarDisplayT >
+class DialBar : public BarPos
+{
+public:
+    /// <summary>
+    /// Creates a dial (nothing is drawn until showProgress/showProgressPct is called)
+    /// </summary>
+    /// <param name="disp">the BarDisplay (LCD) object the dial is drawn on</param>
+    /// <param name="length">length in characters, 2..40 (clamped). Horizontal: width; vertical: height</param>
+    /// <param name="col">column of the FIRST character, 0-based</param>
+    /// <param name="row">row of the FIRST character, 0..3 (the BOTTOM one of a vertical dial)</param>
+    /// <param name="id">0..2: the dial uses CGRAM slots 4+id and 5+id (3 is treated as 2)</param>
+    DialBar(BarDisplayT& disp, byte length, byte col, byte row, byte id = 0)
+        : BarPos(length, col, row, id), barDisp(disp) { }
+
+    /// <summary>
+    /// Number of pointer positions minus one: the largest value accepted by showProgress().
+    /// Horizontal: (length-1)*(5+gap), vertical: (length-1)*(8+gap), minus the offsets of the style,
+    /// where gap is SMOOTH_PROGRESS_DIAL_GAP.
+    /// </summary>
+    /// <returns>the largest pointer position</returns>
+    unsigned int size() const
+    {
+        const barstyle::bspar barStylePar = barDisp.stylePar();
+        const int n = (par.len - 1) * cellStep(barStylePar.dir) - barStylePar.startOffset - barStylePar.endOffset;
+        return n > 0 ? (unsigned int)n : 0;
+    }
+
+    /// <summary>
+    /// Moves the pointer to position `val` (0 = left / bottom end of the scale)
+    /// </summary>
+    /// <param name="val">0..size(); values outside this range are clamped</param>
+    void showProgress(int val)
+    {
+        const int maxVal = (int)size();
+        if (val < 0) val = 0;
+        if (val > maxVal) val = maxVal;
+        showProg(val + barDisp.styleStartOffset());
+    }
+
+    /// <summary>
+    /// Moves the pointer to `pct` percent of the scale
+    /// </summary>
+    /// <param name="pct">0..100; values outside this range are clamped</param>
+    void showProgressPct(int pct)
+    {
+        if (pct < 0) pct = 0;
+        if (pct > 100) pct = 100;
+        showProgress((int)(((long)pct * size()) / 100));
+    }
+
+    /// <summary>
+    /// Moves the pointer for a value in any range, e.g. showProgressRange(frequency, 880, 1080).
+    /// A reversed range (minVal > maxVal) works too.
+    /// </summary>
+    /// <param name="value">the value to show; clamped to the range</param>
+    /// <param name="minVal">value at the start of the scale</param>
+    /// <param name="maxVal">value at the end of the scale</param>
+    void showProgressRange(long value, long minVal, long maxVal)
+    {
+        long long span = (long long)maxVal - minVal;
+        long long pos = (long long)value - minVal;
+        if (span == 0)
+            return;
+        if (span < 0)
+        {
+            span = -span;
+            pos = -pos;
+        }
+        if (pos < 0) pos = 0;
+        if (pos > span) pos = span;
+        showProgress((int)((pos * size()) / span));
+    }
+
+protected:
+    enum : byte { Gap = SMOOTH_PROGRESS_DIAL_GAP };
+
+    // pixels per character along the dial: the character itself plus the gap after it
+    static byte cellStep(bool vertical)
+    {
+        return (vertical ? barstyle::CharPatRows : barstyle::CharPatCols) + Gap;
+    }
+
+    // CGRAM slot for the pointer in character i: neighbouring characters alternate between the two
+    // slots of the dial, so a character keeps its slot while the pointer moves within it, and only its
+    // bitmap has to be sent again.
+    byte pointerSlot(int i) const
+    {
+        return BarDisplayT::ProgBarCharPartial + (par.id > 2 ? 2 : par.id) + (i & 1);
+    }
+
+    // The character code shown in character i (0 = begin ... len-1 = end) with the pointer at `pos`
+    byte cellCode(int pos, int i, byte cellDim, byte step) const
+    {
+        const int first = pos / step;  // character with the left (lower) part of the pointer
+        const byte k = pos % step;     // pixels the pointer is shifted into it
+        if ((i == first && k < cellDim) || (i == first + 1 && k > step - cellDim))
+            return pointerSlot(i);
+        if (i == 0)
+            return (byte)BarDisplayT::ProgBarCharBegin;
+        if (i == par.len - 1)
+            return (byte)BarDisplayT::ProgBarCharEnd;
+        return (byte)BarDisplayT::ProgBarCharBlank;
+    }
+
+    /// <summary>
+    /// Draws the dial with the pointer at `pos`. Without SMOOTH_PROGRESS_OPTIMIZED_DISPLAY all characters
+    /// are sent; with it only the characters whose code changed. The scale characters are written first,
+    /// then the pointer bitmaps, then the pointer characters, so the old pointer disappears before the
+    /// slots are reused.
+    /// </summary>
+    /// <param name="pos">pointer position counted from the outer edge of the begin character</param>
+    void showProg(int pos)
+    {
+        const bool vertical = barDisp.styleOrientation();
+        const byte cellDim = vertical ? barstyle::CharPatRows : barstyle::CharPatCols;
+        const byte step = cellStep(vertical);
+        const int len = par.len;
+#ifdef SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+        const bool known = lastVal != NotDrawn;
+        if (known && pos == lastVal)
+            return;
+#else
+        const bool known = false;
+        const int lastVal = 0;
+#endif
+        auto& lcd = barDisp.display();
+        int cursorAt = -1; // bar character the LCD cursor is at, -1 = unknown
+
+        // pass 0: scale characters, pass 1: pointer characters
+        for (byte pass = 0; pass < 2; pass++)
+        {
+            if (pass == 1)
+            {
+                buildPointerChars(pos, cellDim, step, vertical);
+                cursorAt = -1; // createChar moved the LCD's address pointer
+            }
+            for (int i = 0; i < len; i++)
+            {
+                const byte code = cellCode(pos, i, cellDim, step);
+                if ((code >= BarDisplayT::ProgBarCharPartial) != (pass == 1))
+                    continue;
+                if (known && code == cellCode(lastVal, i, cellDim, step))
+                    continue;
+                if (vertical)
+                    lcd.setCursor(par.col, (byte)(par.row - i));
+                else if (i != cursorAt)
+                    lcd.setCursor(par.col + i, par.row);
+                lcd.write(code);
+                cursorAt = i + 1;
+            }
+        }
+        // createChar leaves the LCD writing to character memory: get back to the screen memory
+        if (cursorAt < 0)
+            lcd.setCursor(par.col, par.row);
+#ifdef SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
+        rememberVal(pos);
+#endif
+    }
+
+    // Builds the one or two characters the pointer at `pos` is drawn in
+    void buildPointerChars(int pos, byte cellDim, byte step, bool vertical) const
+    {
+        const int first = pos / step;
+        const byte k = pos % step;
+        uint8_t ptr[barstyle::CharPatRows];
+        uint8_t part[barstyle::CharPatRows];
+        barDisp.readPointer(ptr);
+        for (byte half = 0; half < 2; half++)
+        {
+            const int i = first + half;
+            if (half == 0 ? (k >= cellDim) : (k <= step - cellDim || i >= par.len))
+                continue; // no pointer pixels in this character
+            for (byte r = 0; r < barstyle::CharPatRows; r++)
+            {
+                if (vertical) // moving up: pointer row j appears k rows higher (lower index)
+                {
+                    const int src = half == 0 ? r + k : r + k - step;
+                    part[r] = (src >= 0 && src < barstyle::CharPatRows) ? ptr[src] : 0;
+                }
+                else // moving right: bit 4 is the leftmost pixel
+                {
+                    part[r] = half == 0 ? (uint8_t)(ptr[r] >> k)
+                                        : (uint8_t)((ptr[r] << (step - k)) & barstyle::AllCols);
+                }
+            }
+            barDisp.makeOverlayChar(pointerSlot(i), i == 0 ? BarDisplayT::CellBegin
+                                    : (i == par.len - 1 ? BarDisplayT::CellEnd : BarDisplayT::CellMiddle), part);
+        }
+    }
+
+    const BarDisplayT& barDisp; // the display/style the dial is drawn on
+};
+
 // Convenience names for the auto-detected LCD library (see LCD_OBJ above).
 typedef BarDisplay < LCD_OBJ > SmoothProgressDisplay;
 typedef ProgressBar < SmoothProgressDisplay > SmoothProgressBar;
+typedef DialBar < SmoothProgressDisplay > SmoothDialBar;
 #ifndef SMOOTH_PROGRESS_NO_LEGACY_NAMES
 // `LCD` is the name used in all examples. Define SMOOTH_PROGRESS_NO_LEGACY_NAMES and use
 // SmoothProgressDisplay instead if another library also defines `LCD` (e.g. New LiquidCrystal).
