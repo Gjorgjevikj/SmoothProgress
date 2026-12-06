@@ -50,73 +50,72 @@ myBarStyle = {
         { // startANDmask - fill area (left)
             0b00000,  // .....
             0b00000,  // .....
-            0b01100,  // .##..
-            0b11110,  // ####.
-            0b11110,  // ####.
-            0b01100,  // .##..
+            0b00001,  // ....#
+            0b00101,  // ..#.#
+            0b00101,  // ..#.#
+            0b00001,  // ....#
             0b00000,  // .....
             0b00000   // .....
         },
         { // startORmask - frame (left)
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000   // .....
+            0b00111,  // ..###
+            0b01000,  // .#...
+            0b10000,  // #....
+            0b10000,  // #....
+            0b10000,  // #....
+            0b10000,  // #....
+            0b01000,  // .#...
+            0b00111   // ..###
         }
     },
     {
         { // endANDmask - fill area (right)
             0b00000,  // .....
             0b00000,  // .....
-            0b01100,  // .##..
-            0b11110,  // ####.
-            0b11110,  // ####.
-            0b01100,  // .##..
+            0b10000,  // #....
+            0b10100,  // #.#..
+            0b10100,  // #.#..
+            0b10000,  // #....
             0b00000,  // .....
             0b00000   // .....
         },
         { // endORmask - frame (right)
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000,  // .....
-            0b00000   // .....
+            0b11100,  // ###..
+            0b00010,  // ...#.
+            0b00001,  // ....#
+            0b00001,  // ....#
+            0b00001,  // ....#
+            0b00001,  // ....#
+            0b00010,  // ...#.
+            0b11100   // ###..
         }
     },
     {
         { // middleANDmask - fill area (middle)
             0b00000,  // .....
             0b00000,  // .....
-            0b01100,  // .##..
-            0b11110,  // ####.
-            0b11110,  // ####.
-            0b01100,  // .##..
+            0b10101,  // #.#.#
+            0b10101,  // #.#.#
+            0b10101,  // #.#.#
+            0b10101,  // #.#.#
             0b00000,  // .....
             0b00000   // .....
         },
         { // middleORmask - frame (middle)
+            0b11111,  // #####
             0b00000,  // .....
             0b00000,  // .....
             0b00000,  // .....
             0b00000,  // .....
             0b00000,  // .....
             0b00000,  // .....
-            0b00000,  // .....
-            0b00000   // .....
+            0b11111   // #####
         }
     },
-    0, // startOffset: unfillable pixels at the left
-    0, // endOffset: unfillable pixels at the right
+    2, // startOffset: unfillable pixels at the left
+    2, // endOffset: unfillable pixels at the right
     0  // orientation: 0 = horizontal, 1 = vertical
 };
-
 void setup()
 {
     // do the usual lcd initialization for the used liquid crystal library
@@ -133,6 +132,8 @@ void setup()
 }
 
 int b1 = 0, b2 = 0;
+int d1ch1 = 4;
+int d2ch1 = 1;
 int change = 1;
 int cc=0;
 char buffer[16];
@@ -142,25 +143,32 @@ void loop()
     sprintf(buffer, "%3d%%", b1);
     lcd.setCursor(12, 0);                      // move cursor to top left
     lcd.print(buffer);                         // print the string on the display
-    sprintf(buffer, "%3d%%", b2);
+    sprintf(buffer, "%3d%%", b2%100);
     lcd.setCursor(12, 1);                      // move cursor to top left
     lcd.print(buffer);                         // print the string on the display
     cc++;
 
-    spb1.showProgressPct(b1);
-    spb2.showProgressPct(b2%100);
-
-    b1+=change;
-    b2+=change*7;
-    if (b1 > 100 || b1 < 0)
+    spb1.showProgressPct(b1+6*sin(b1/5));
+    spb2.showProgressPct(b2%100+10*cos(b2/3));
+    
+    if (b1 <= 100 && b1+d1ch1 > 100)
     {
-        change=-change;
-        b2=change>0?0:100;
+        d1ch1=-d1ch1;
     }
+    if( b1 >=0 && b1+d1ch1 < 0)
+    {
+        d1ch1=-d1ch1;
+    }
+    
+    b1+=d1ch1;
+    b2+=d2ch1;
+
+    if (b2 > 100)
+        b2 = 0;
     if (b2 < 0)
         b2 = 100;
 
-    delay(50);
+    delay(100);
     if(cc%100==0)
     {
         // you can change the style while the progress bars are running
@@ -171,4 +179,3 @@ void loop()
 
     }
 }
-
