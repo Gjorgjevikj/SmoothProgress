@@ -4,7 +4,7 @@
 # Only the settings that differ from Doxygen's defaults are listed.
 
 PROJECT_NAME           = SmoothProgress
-PROJECT_NUMBER         = 1.1.0
+PROJECT_NUMBER         = 1.5.0
 PROJECT_BRIEF          = "Smooth progress bars for character LCD displays for Arduino"
 PROJECT_LOGO           = extras/SmoothProgressLogoS.png
 
