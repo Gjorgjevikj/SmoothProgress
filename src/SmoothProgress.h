@@ -50,10 +50,14 @@ Dials (DialBar / SmoothDialBar):
 A pointer moving along a scale, like the tuning dial of an old radio:
     [begin][blank][blank][left part][right part][blank][blank][end]
 The pointer image is the middle AND mask of the style (one character at most) and moves one pixel at a
-time, so it is usually split over two characters, which use CGRAM slots 4+id and 5+id. Define
-SMOOTH_PROGRESS_DIAL_GAP 1 to count the ~1 pixel gap between the characters of a real display as part of
-the scale (the pointer's pixels are invisible while in it), so the motion looks even. See
+time, so it is usually split over two characters, which use CGRAM slots 4+id and 5+id. See
 examples/DialBar and the styles BarStyleDial.h / BarStyleDialV.h.
+
+Gaps between characters (optional):
+A real LCD has a gap of about one pixel between neighbouring characters. Define SMOOTH_PROGRESS_GAP 1
+before including this header to count it as one pixel position that is never visible, for progress
+bars and dials alike, so the motion has an even speed across character borders. The values given to
+showProgress() then count the gaps too (size() grows by one per gap).
 
 Known limitations:
  - at most 4 independent progress bars per display (ids 0..3); a dial takes two ids
@@ -412,6 +416,23 @@ protected:
     SmoothProgressMem::MemoryType styleMemPlacement; // where *barStyle is stored
 };
 
+// Pixels between two neighbouring characters that the bars count as part of the image.
+// 0 (default): only the pixels of the 5x8 character matrices count; a bar moves straight from the last
+//    pixel column (row) of one character to the first one of the next, as if the characters touched.
+// 1: the (about 1 pixel wide) gap between the characters of a real display counts too, as a position
+//    where nothing can be drawn: a ProgressBar takes one invisible step there after filling a character,
+//    and a DialBar pointer moves through it with that part of the pointer hidden. The motion then has
+//    an even speed across character borders. size() grows by one per gap.
+// Define it BEFORE including SmoothProgress.h, e.g.  #define SMOOTH_PROGRESS_GAP 1
+// (SMOOTH_PROGRESS_DIAL_GAP is accepted as another name.)
+#ifndef SMOOTH_PROGRESS_GAP
+#ifdef SMOOTH_PROGRESS_DIAL_GAP
+#define SMOOTH_PROGRESS_GAP SMOOTH_PROGRESS_DIAL_GAP
+#else
+#define SMOOTH_PROGRESS_GAP 0
+#endif
+#endif
+
 /// <summary>
 /// Position and size of a progress bar on the display
 /// </summary>
@@ -504,6 +525,14 @@ public:
     }
 
 protected:
+    enum : byte { Gap = SMOOTH_PROGRESS_GAP }; // see SMOOTH_PROGRESS_GAP
+
+    // pixels per character along the bar: the character itself plus the gap after it
+    static byte cellStep(bool vertical)
+    {
+        return (vertical ? barstyle::CharPatRows : barstyle::CharPatCols) + Gap;
+    }
+
     static byte clampLength(int length)
     {
         return length < MinLength ? (byte)MinLength : (length > MaxLength ? (byte)MaxLength : (byte)length);
@@ -559,18 +588,21 @@ public:
     /// <summary>
     /// Number of pixels that can be filled: the largest value accepted by showProgress().
     /// Horizontal: length*5 pixel columns, vertical: length*8 pixel rows, minus the frame/margin offsets of the style.
+    /// With SMOOTH_PROGRESS_GAP 1 the length-1 gaps between the characters count too.
     /// </summary>
     /// <returns>the size of the fillable area in pixels</returns>
     unsigned int size() const
     {
         const barstyle::bspar barStylePar = barDisp.stylePar();
-        return par.len * (barStylePar.dir ? barstyle::CharPatRows : barstyle::CharPatCols) - barStylePar.startOffset - barStylePar.endOffset;
+        return par.len * cellStep(barStylePar.dir) - Gap - barStylePar.startOffset - barStylePar.endOffset;
     }
 
     /// <summary>
     /// Draws the bar filled with `val` pixels (left to right, or bottom to top for vertical bars)
     /// </summary>
-    /// <param name="val">filled pixels, 0..size(); values outside this range are clamped</param>
+    /// <param name="val">filled pixels, 0..size(); values outside this range are clamped. With
+    /// SMOOTH_PROGRESS_GAP 1 the gaps between characters count as pixels too (filling one changes nothing
+    /// on the screen)</param>
     /// <remarks>Redraws all characters of the bar on every call, unless SMOOTH_PROGRESS_OPTIMIZED_DISPLAY
     /// is defined (then only the characters that changed are sent)</remarks>
     void showProgress(int val)
@@ -578,7 +610,16 @@ public:
         const int maxVal = (int)size();
         if (val < 0) val = 0;
         if (val > maxVal) val = maxVal;
-        showProg(val + barDisp.styleStartOffset(), par.id);
+        val += barDisp.styleStartOffset();
+        if (Gap) // count only the pixels inside the characters: a value in a gap shows as the full character before it
+        {
+            const bool vertical = barDisp.styleOrientation();
+            const byte cellDim = vertical ? barstyle::CharPatRows : barstyle::CharPatCols;
+            const byte step = cellStep(vertical);
+            const byte inCell = val % step;
+            val = (val / step) * cellDim + (inCell < cellDim ? inCell : cellDim);
+        }
+        showProg(val, par.id);
     }
 
     /// <summary>
@@ -804,16 +845,6 @@ protected:
     const BarDisplayT& barDisp; // the display/style the bar is drawn on
 };
 
-// Pixels between two neighbouring characters that DialBar counts as part of the scale (see DialBar).
-// 0: the pointer jumps straight from the last pixel column (row) of one character to the first of the
-//    next, as if the characters touched.
-// 1: the pointer also moves through the (about 1 pixel wide) gap between the characters of a real
-//    display, where its pixels are invisible. The motion then looks even across character borders.
-// Define it BEFORE including SmoothProgress.h, e.g.  #define SMOOTH_PROGRESS_DIAL_GAP 1
-#ifndef SMOOTH_PROGRESS_DIAL_GAP
-#define SMOOTH_PROGRESS_DIAL_GAP 0
-#endif
-
 /// <summary>
 /// A dial (like the frequency pointer of an old radio): a pointer moving along a scale.
 /// Usually used through the typedef `SmoothDialBar`.
@@ -849,7 +880,7 @@ public:
     /// <summary>
     /// Number of pointer positions minus one: the largest value accepted by showProgress().
     /// Horizontal: (length-1)*(5+gap), vertical: (length-1)*(8+gap), minus the offsets of the style,
-    /// where gap is SMOOTH_PROGRESS_DIAL_GAP.
+    /// where gap is SMOOTH_PROGRESS_GAP.
     /// </summary>
     /// <returns>the largest pointer position</returns>
     unsigned int size() const
@@ -906,14 +937,6 @@ public:
     }
 
 protected:
-    enum : byte { Gap = SMOOTH_PROGRESS_DIAL_GAP };
-
-    // pixels per character along the dial: the character itself plus the gap after it
-    static byte cellStep(bool vertical)
-    {
-        return (vertical ? barstyle::CharPatRows : barstyle::CharPatCols) + Gap;
-    }
-
     // CGRAM slot for the pointer in character i: neighbouring characters alternate between the two
     // slots of the dial, so a character keeps its slot while the pointer moves within it, and only its
     // bitmap has to be sent again.

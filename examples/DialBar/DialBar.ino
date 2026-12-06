@@ -7,7 +7,7 @@
  * dial sweeps back and forth by itself.
  *
  * The pointer is usually split over two neighbouring characters. With
- *     #define SMOOTH_PROGRESS_DIAL_GAP 1
+ *     #define SMOOTH_PROGRESS_GAP 1
  * the pointer also moves through the thin gap between the characters of the LCD (its pixels are
  * invisible there), so its speed looks even across character borders. Try both.
  *
@@ -19,7 +19,7 @@
  * Libraries: "LiquidCrystal I2C" (by Frank de Brabander), "SmoothProgress"
  */
 
-#define SMOOTH_PROGRESS_DIAL_GAP 0            // 0: ignore the gaps between characters
+#define SMOOTH_PROGRESS_GAP 0                 // 1: count the gaps between characters
 #define SMOOTH_PROGRESS_OPTIMIZED_DISPLAY     // send only what changed (optional)
 #define USE_POT 0                             // 1: tune with a potentiometer on A0
 

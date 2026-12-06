@@ -8,7 +8,7 @@
 // dial (radio tuning scale) for DialBar: a T-shaped pointer over a dotted scale
 // The pointer is the middle AND mask; the scale is the begin / blank middle / end characters.
 // The dots are 2 pixels apart, also across the ~1 pixel gap between characters, so the scale looks
-// even on a real display (best with  #define SMOOTH_PROGRESS_DIAL_GAP 1).
+// even on a real display (best with  #define SMOOTH_PROGRESS_GAP 1).
 
 #include "barstyle.h"
 

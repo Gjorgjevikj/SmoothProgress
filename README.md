@@ -23,6 +23,7 @@ A normal character LCD can only show whole characters, so a plain progress bar j
 - [API summary](#api-summary)
 - [Faster updates: optimized display](#faster-updates-optimized-display)
 - [Dials: a moving pointer](#dials-a-moving-pointer)
+- [The gaps between characters](#the-gaps-between-characters)
 - [Saving RAM: styles in flash](#saving-ram-styles-in-flash)
 - [Troubleshooting](#troubleshooting)
 - [Examples](#examples)
@@ -148,7 +149,8 @@ The easiest way is the **bar style editor**, [`extras/BarStyleEditor.html`](extr
 
 - start from any built-in style or import an existing style header;
 - draw the start, middle and end characters pixel by pixel (pencil, eraser, fill, flip and shift);
-- preview the bar live, with animation, on character LCDs from 8x1 to 40x4;
+- preview the bar live, with animation, on character LCDs from 8x1 to 40x4 (optionally counting the gaps between characters, as with `SMOOTH_PROGRESS_GAP 1`);
+- design dials on the **Dial** tab: the pointer, the scale and the begin/end characters, previewed as `SmoothDialBar` draws them;
 - copy the style as a C array or download it as a ready-to-use `BarStyleXX.h` file.
 
 For the details of the data format, see the `barstyle` structure in [`src/barstyle.h`](src/barstyle.h) (it has an annotated example) and the `myBarStyle` definition in the `StylesInFlash` example.
@@ -222,20 +224,35 @@ dial.showProgressRange(frequency, 880, 1080);      // pointer position for 88.0 
 - Vertical styles (`BarStyleDialV.h`) move the pointer upwards from the bottom character.
 - Works with `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY`: a move sends only the pointer's 1 or 2 characters, plus the ones it left.
 
-**The gaps between characters.** On a real LCD there is a gap of about one pixel between neighbouring characters. By default the pointer ignores it and jumps from the last pixel column of one character straight to the first of the next. Define `SMOOTH_PROGRESS_DIAL_GAP 1` to count the gap as one (invisible) pixel position, so the pointer moves at an even speed across character borders:
+To make the pointer move at an even speed across character borders, see [the gaps between characters](#the-gaps-between-characters). See [examples/DialBar](examples/DialBar/DialBar.ino).
+
+## The gaps between characters
+
+On a real LCD there is a gap of about one pixel between neighbouring characters, where nothing can be drawn. By default the library ignores it: a bar fills the last pixel column of one character and then, on the next step, the first column of the next one, so the motion jumps a little at every character border. Define `SMOOTH_PROGRESS_GAP 1` to count the gap as one pixel position that is never visible, for both progress bars and dials:
 
 ```cpp
-#define SMOOTH_PROGRESS_DIAL_GAP 1          // BEFORE including SmoothProgress.h
+#define SMOOTH_PROGRESS_GAP 1          // BEFORE including SmoothProgress.h
 ```
 
+Progress bar, two middle characters, one step per picture:
+
 ```
-SMOOTH_PROGRESS_DIAL_GAP 0 (default): 5 steps per character
+SMOOTH_PROGRESS_GAP 0 (default): 5 steps per character
+#....|.....  ##...|.....  ###..|.....  ####.|.....  #####|.....  #####|#....
+SMOOTH_PROGRESS_GAP 1: 6 steps per character, the 6th fills the (invisible) gap
+#....|.....  ##...|.....  ###..|.....  ####.|.....  #####|.....  #####|.....  #####|#....
+```
+
+Dial pointer moving from one character to the next:
+
+```
+SMOOTH_PROGRESS_GAP 0 (default):
 #####|.....  .####|#....  ..###|##...  ...##|###..  ....#|####.  .....|#####
-SMOOTH_PROGRESS_DIAL_GAP 1: 6 steps per character, one pixel column hides in the gap
+SMOOTH_PROGRESS_GAP 1: one pixel column of the pointer hides in the gap
 #####|.....  .####|.....  ..###|#....  ...##|##...  ....#|###..  .....|####.  .....|#####
 ```
 
-With the gap counted, `size()` is (length-1)*6 instead of (length-1)*5 positions (vertically *9 instead of *8). See [examples/DialBar](examples/DialBar/DialBar.ino).
+The values passed to `showProgress()` then count the gaps too, so `size()` grows by one per gap: a horizontal progress bar has length*6-1 positions instead of length*5 (minus the style's offsets), a dial (length-1)*6 instead of (length-1)*5; vertically 9 instead of 8 per character. `showProgressPct()` and `showProgressRange()` scale automatically. On a progress bar, a value that falls in a gap shows the same picture as the value before it, so with `SMOOTH_PROGRESS_OPTIMIZED_DISPLAY` nothing is sent for it.
 
 ## Saving RAM: styles in flash
 
