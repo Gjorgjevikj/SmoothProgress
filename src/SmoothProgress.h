@@ -3,7 +3,7 @@
   @brief SmoothProgress library: up to 4 independent smooth progress bars on character LCD displays for Arduino
 
   @author Dejan Gjorgjevikj
-  @version 1.1.0
+  @version 1.5.0
 
 Smooth progress bars for character LCD displays (Hitachi HD44780 compatible, e.g. 16x2, 20x4).
 Works on top of LiquidCrystal, LiquidCrystal_I2C, hd44780 or any similar library whose LCD class
@@ -80,9 +80,9 @@ https://github.com/Gjorgjevikj/SmoothProgress.git
 // Library version. Use the numeric macros for compile-time checks, e.g.
 //   #if SMOOTH_PROGRESS_VERSION_MAJOR > 1 || SMOOTH_PROGRESS_VERSION_MINOR >= 1
 #define SMOOTH_PROGRESS_VERSION_MAJOR 1
-#define SMOOTH_PROGRESS_VERSION_MINOR 1
+#define SMOOTH_PROGRESS_VERSION_MINOR 5
 #define SMOOTH_PROGRESS_VERSION_PATCH 0
-#define SMOOTH_PROGRESS_VER 1.1.0   // legacy, kept for compatibility (not usable in #if)
+#define SMOOTH_PROGRESS_VER 1.5.0   // legacy, kept for compatibility (not usable in #if)
 
 #include "barstyle.h"
 
