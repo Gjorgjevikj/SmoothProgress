@@ -71,6 +71,30 @@ header {
 header h1 { margin: 0; font-size: 30px; line-height: 1.2; }
 header .logo { flex: none; height: 48px; width: auto; border-radius: 4px; }
 header p { margin: 4px 0 0; color: var(--muted); }
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 20px 0;
+  border-bottom: 1px solid var(--border);
+}
+.tabs button[role=tab] {
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  margin-bottom: -1px;
+  padding: 8px 18px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tabs button[role=tab]:hover { background: var(--btn); color: var(--text); }
+.tabs button[role=tab][aria-selected=true] {
+  background: var(--panel);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+@media (max-width: 900px) { .tabs { padding: 8px 12px 0; } }
 main {
   display: grid;
   gap: 14px;
@@ -214,12 +238,17 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
 <header>
   <div>
     <h1>SmoothProgress bar style editor</h1>
-    <p>Draw a custom progress bar style, preview it on a character LCD, and export it for the SmoothProgress Arduino library.</p>
+    <p id="subtitle">Draw a custom progress bar style, preview it on a character LCD, and export it for the SmoothProgress Arduino library.</p>
   </div>
   <img class="logo" alt="SmoothProgress" width="209" height="48" src="data:image/png;base64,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">
 </header>
 
-<main>
+<nav class="tabs" role="tablist" aria-label="Editor">
+  <button role="tab" id="tab-bar" data-mode="bar" aria-selected="true" aria-controls="main">Progress bar</button>
+  <button role="tab" id="tab-dial" data-mode="dial" aria-selected="false" aria-controls="main" tabindex="-1">Dial</button>
+</nav>
+
+<main id="main" role="tabpanel" aria-labelledby="tab-bar">
   <!-- ============================== STYLE ============================== -->
   <section class="panel" id="stylePanel" aria-label="Style settings">
     <h2>Style</h2>
@@ -238,7 +267,7 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
       <label class="inline"><input type="radio" name="dir" value="0" id="dirH"> Horizontal</label>
       <label class="inline"><input type="radio" name="dir" value="1" id="dirV"> Vertical</label>
     </div>
-    <div class="field-title" style="margin-top:10px">Offsets (pixels that can never be filled, 0..7)</div>
+    <div class="field-title" style="margin-top:10px" id="offsetTitle">Offsets (pixels that can never be filled, 0..7)</div>
     <div class="row">
       <label class="inline" title="Pixels at the start (left / bottom) taken by the frame and margin">Start <input type="number" id="soInput" min="0" max="7"></label>
       <label class="inline" title="Pixels at the end (right / top) taken by the frame and margin">End <input type="number" id="eoInput" min="0" max="7"></label>
@@ -249,7 +278,18 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
       <button id="importBtn">Import .h / code…</button>
       <button id="newBtn" title="Start from an empty style">New</button>
     </div>
-    <details>
+    <details data-mode="dial" hidden>
+      <summary>How a dial works</summary>
+      <p>A dial (<code>SmoothDialBar</code>) is a <b>pointer</b> moving along a <b>scale</b>, like the tuning dial of an old radio:</p>
+      <p><code>[begin][scale]…[left part][right part]…[scale][end]</code></p>
+      <ul>
+        <li><b>Pointer</b> (middle AND mask): at most one character. It moves one pixel at a time, so it is usually split over two characters.</li>
+        <li><b>Scale</b> (middle OR mask): the background of every middle character.</li>
+        <li><b>Begin</b> / <b>End</b> (start / end OR masks): the first and last characters. The pointer is drawn over them too.</li>
+      </ul>
+      <p>The <b>offsets</b> keep the pointer that many pixels away from the outer edges of the begin and end characters. A dial uses two CGRAM slots (4+id and 5+id). The start and end AND masks are not used by a dial and are exported as zeros.</p>
+    </details>
+    <details data-mode="bar">
       <summary>How a style works</summary>
       <p>A bar is drawn from a <b>start</b> character, <b>middle</b> characters and an <b>end</b> character. Each has two 5×8 bitmaps:</p>
       <ul>
@@ -279,8 +319,8 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
       <label class="inline">Apply to
         <select id="scopeSelect" style="width:auto">
           <option value="mask">selected bitmap</option>
-          <option value="part">both bitmaps of the selected part</option>
-          <option value="all">all 6 bitmaps</option>
+          <option value="part" id="scopePart">both bitmaps of the selected part</option>
+          <option value="all" id="scopeAll">all 6 bitmaps</option>
         </select>
       </label>
       <div class="group" role="group" aria-label="Flip">
@@ -301,7 +341,7 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
       <button id="mirrorBtn" title="Make the end character a mirror image of the start character (and copy the start offset to the end)">Mirror start → end</button>
     </div>
     <div class="parts" id="parts"></div>
-    <p class="hint">Click a bitmap to select it. Left-click draws, right-click erases. Arrow keys shift the selection, H / V flip it.</p>
+    <p class="hint" id="editorHint">Click a bitmap to select it. Left-click draws, right-click erases. Arrow keys shift the selection, H / V flip it.</p>
   </section>
 
   <!-- ============================== PREVIEW ============================== -->
@@ -328,6 +368,7 @@ dialog textarea { min-height: 240px; font: 12px ui-monospace, Consolas, monospac
       </label>
       <label class="inline"><input type="checkbox" id="animChk" checked> Animate <kbd>Space</kbd></label>
       <label class="inline">Speed <input type="range" id="speedSlider" min="2" max="80" value="20" style="width:110px"></label>
+      <label class="inline" title="Count the ~1 pixel gap between characters as a position where nothing is drawn, as with #define SMOOTH_PROGRESS_GAP 1 in the sketch"><input type="checkbox" id="gapChk"> Count the gaps between characters <kbd>SMOOTH_PROGRESS_GAP 1</kbd></label>
     </div>
     <div id="previewMsg" class="error" hidden></div>
     <div class="lcd-wrap"><canvas id="lcd" aria-label="Simulated character LCD"></canvas></div>
@@ -397,20 +438,34 @@ const PRESETS = [
   {"file":"BarStyleVT.h","name":"barStyleVT","desc":"Defines a vertical smooth progress bar for temperature gauge 1 pixel frame, 1 pixel margin to frame, rounded edges","start":[[4,4,4,4,14,14,14,0],[10,10,10,10,17,17,17,14]],"end":[[0,4,4,4,4,4,4,4],[4,10,10,10,10,10,10,10]],"middle":[[4,4,4,4,4,4,4,4],[10,10,10,10,10,10,10,10]],"so":1,"eo":1,"dir":1}
 ];
 
+// Built-in dial styles (src/BarStyleDial*.h). For a dial: middle AND = pointer, middle OR = scale,
+// start OR = begin character, end OR = end character; start/end AND are not used.
+const DIAL_PRESETS = [
+  {"file":"BarStyleDial.h","name":"barStyleDial","desc":"dial (radio tuning scale) for DialBar: a T-shaped pointer over a dotted scale","start":[[0,0,0,0,0,0,0,0],[0,0,0,0,16,16,16,21]],"end":[[0,0,0,0,0,0,0,0],[0,0,0,0,1,1,1,21]],"middle":[[31,14,4,4,0,0,0,0],[0,0,0,0,0,0,0,21]],"so":0,"eo":0,"dir":0},
+  {"file":"BarStyleDialV.h","name":"barStyleDialV","desc":"vertical dial for DialBar: an arrow pointing at a dotted scale on the left, moving upwards","start":[[0,0,0,0,0,0,0,0],[0,16,0,16,0,16,0,24]],"end":[[0,0,0,0,0,0,0,0],[24,0,16,0,16,0,16,0]],"middle":[[0,0,4,15,4,0,0,0],[0,16,0,16,0,16,0,16]],"so":0,"eo":0,"dir":1}
+];
+
 /* CORE-BEGIN ================================================================
    A port of the drawing code of the SmoothProgress library
-   (ProgressBar::showProg and BarDisplay::makeCharMask in SmoothProgress.h),
+   (ProgressBar::showProg, DialBar::showProg and BarDisplay::makeCharMask in SmoothProgress.h),
    so the preview shows exactly what the library draws on a real LCD.
    style = { dir: 0|1, so, eo, masks: { start, middle, end } }, each mask [AND[8], OR[8]].
-   Character codes: 0 blank middle, 1 full middle, 2 begin, 3 end, 4 partial (slot 4 + bar id).
+   gap = SMOOTH_PROGRESS_GAP (0 or 1): pixels between characters counted as (invisible) positions.
+   Character codes: 0 blank middle, 1 full middle, 2 begin, 3 end, 4 partial (slot 4 + bar id);
+   a dial uses 4 and 5 for the two characters the pointer is drawn in.
    ========================================================================== */
 const CORE = (() => {
   const ROWS = 8, COLS = 5;
 
   const cellDim = dir => (dir ? ROWS : COLS);
+  // pixels per character along the bar, including the gap after it
+  const cellStep = (dir, gap) => cellDim(dir) + (gap ? 1 : 0);
 
   // Fillable pixels of a bar `len` characters long (the maximum value of showProgress).
-  const barSize = (style, len) => len * cellDim(style.dir) - style.so - style.eo;
+  const barSize = (style, len, gap) => len * cellStep(style.dir, gap) - (gap ? 1 : 0) - style.so - style.eo;
+
+  // Largest pointer position of a dial `len` characters long.
+  const dialSize = (style, len, gap) => Math.max(0, (len - 1) * cellStep(style.dir, gap) - style.so - style.eo);
 
   // Bitmap of a partially filled character: (filled AND ANDmask) OR ORmask.
   function makeCharMask(dir, xMask, mask) {
@@ -462,19 +517,65 @@ const CORE = (() => {
     if (partial) codes.push(4);
     for (let i = 0; i < blank; i++) codes.push(0);
     codes.push(v > (len - 1) * cd ? 4 : 3);
-    return { partial: partialBitmap, codes };
+    return { slots: { 4: partialBitmap }, codes };
   }
 
   // Port of ProgressBar::showProgress (value in pixels, clamped to 0..size).
-  function showProgress(style, len, val) {
-    const size = barSize(style, len);
+  // With gap, a value in a gap shows as the full character before it.
+  function showProgress(style, len, val, gap) {
+    const size = barSize(style, len, gap);
     val = Math.trunc(val);
     if (val < 0) val = 0;
     if (val > size) val = size;
-    return drawBar(style, len, val + style.so);
+    let v = val + style.so;
+    if (gap) {
+      const cd = cellDim(style.dir), st = cellStep(style.dir, gap), k = v % st;
+      v = Math.floor(v / st) * cd + Math.min(k, cd);
+    }
+    return drawBar(style, len, v);
   }
 
-  return { ROWS, COLS, cellDim, barSize, makeCharMask, sharedChars, drawBar, showProgress };
+  // Port of DialBar::showProg: pos = pointer position counted from the outer edge (includes startOffset).
+  // The pointer (middle AND) is drawn over the background of at most 2 characters, which alternate
+  // between slots 4 and 5 by character parity.
+  function drawDial(style, len, pos, gap) {
+    const cd = cellDim(style.dir), st = cellStep(style.dir, gap);
+    const first = Math.floor(pos / st), k = pos % st;
+    const shared = sharedChars(style);
+    const ptr = style.masks.middle[0];
+    const background = i => (i === 0 ? 2 : (i === len - 1 ? 3 : 0));
+    const codes = [], slots = {};
+    for (let i = 0; i < len; i++) {
+      const half = (i === first && k < cd) ? 0 : ((i === first + 1 && k > st - cd) ? 1 : -1);
+      if (half < 0) { codes.push(background(i)); continue; }
+      const base = shared[background(i)], bitmap = [];
+      for (let r = 0; r < ROWS; r++) {
+        let p;
+        if (style.dir) { // moving up: pointer row j appears k rows higher
+          const src = half === 0 ? r + k : r + k - st;
+          p = (src >= 0 && src < ROWS) ? ptr[src] : 0;
+        } else {         // moving right: bit 4 is the leftmost pixel
+          p = half === 0 ? ptr[r] >> k : (ptr[r] << (st - k)) & 0x1F;
+        }
+        bitmap.push(base[r] | p);
+      }
+      const slot = 4 + (i & 1);
+      slots[slot] = bitmap;
+      codes.push(slot);
+    }
+    return { slots, codes };
+  }
+
+  // Port of DialBar::showProgress (pointer position, clamped to 0..size).
+  function showDial(style, len, val, gap) {
+    const size = dialSize(style, len, gap);
+    val = Math.trunc(val);
+    if (val < 0) val = 0;
+    if (val > size) val = size;
+    return drawDial(style, len, val + style.so, gap);
+  }
+
+  return { ROWS, COLS, cellDim, cellStep, barSize, dialSize, makeCharMask, sharedChars, drawBar, showProgress, drawDial, showDial };
 })();
 /* CORE-END ================================================================== */
 
@@ -505,6 +606,28 @@ let style = PRESETS.length ? presetToStyle(PRESETS.find(p => p.name === "barStyl
 style.name = "barStyleMy";
 style.desc = "My custom style (based on " + (PRESETS.length ? "barStyle1" : "an empty style") + ")";
 
+// A dial draws its begin character as start AND|OR and never uses the end AND mask: keep everything
+// in the OR masks, so what the editor shows is what the dial draws.
+function normalizeDial(s) {
+  s.masks.start[1] = s.masks.start[1].map((v, i) => v | s.masks.start[0][i]);
+  s.masks.start[0] = z8();
+  s.masks.end[0] = z8();
+  return s;
+}
+function defaultDial() {
+  const s = presetToStyle(DIAL_PRESETS[0]);
+  s.name = "barStyleMyDial";
+  s.desc = "My custom dial (based on barStyleDial)";
+  return normalizeDial(s);
+}
+
+// The editor has one tab per kind of bar; each tab keeps its own style and undo history.
+// `style` is always the style of the current tab.
+let mode = "bar";
+const styles = { bar: style, dial: defaultDial() };
+const histories = { bar: { undo: [], redo: [] }, dial: { undo: [], redo: [] } };
+const DEFAULT_NAME = { bar: "barStyleMy", dial: "barStyleMyDial" };
+
 const ui = {
   tool: "pencil",
   grid: true,
@@ -520,24 +643,31 @@ const ui = {
   len: 16, col: 0, row: 1,
   value: 0,
   animate: true,
-  speed: 20
+  speed: 20,
+  gap: false
 };
 
-const undoStack = [];
-const redoStack = [];
+let undoStack = histories.bar.undo;
+let redoStack = histories.bar.redo;
 
 /* ===========================================================================
    Persistence (per-browser convenience only)
    =========================================================================== */
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ style, ui })); } catch (e) { /* storage unavailable */ }
+  styles[mode] = style;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ styles, ui })); } catch (e) { /* storage unavailable */ }
 }
+// The editor always opens on the progress bar tab; both styles are restored.
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const data = JSON.parse(raw);
-    if (data && data.style && data.style.masks) style = sanitizeStyle(data.style);
+    if (data && data.style && data.style.masks) style = styles.bar = sanitizeStyle(data.style); // older versions
+    if (data && data.styles) {
+      if (data.styles.bar && data.styles.bar.masks) style = styles.bar = sanitizeStyle(data.styles.bar);
+      if (data.styles.dial && data.styles.dial.masks) styles.dial = normalizeDial(sanitizeStyle(data.styles.dial));
+    }
     if (data && data.ui) {
       for (const k of Object.keys(ui)) if (k in data.ui && k !== "active") ui[k] = data.ui[k];
       if (data.ui.active && PARTS.includes(data.ui.active.part)) ui.active = { part: data.ui.active.part, layer: data.ui.active.layer ? 1 : 0 };
@@ -623,8 +753,12 @@ const OPS = {
 function targets() {
   const { part, layer } = ui.active;
   if (ui.scope === "mask") return [[part, layer]];
-  if (ui.scope === "part") return [[part, 0], [part, 1]];
-  return PARTS.flatMap(p => [[p, 0], [p, 1]]);
+  const groups = layout();
+  if (ui.scope === "part") {
+    const g = groups.find(g => g.layers.some(l => l.part === part && l.layer === layer));
+    return g ? g.layers.map(l => [l.part, l.layer]) : [[part, layer]];
+  }
+  return groups.flatMap(g => g.layers.map(l => [l.part, l.layer]));
 }
 function applyOp(op) {
   change(() => {
@@ -670,8 +804,9 @@ function readColors() {
    Editor grids
    =========================================================================== */
 const CELL = 22;
-const gridCanvases = {};   // key "part:layer" -> canvas
-const resultCanvases = {}; // key "part:empty" / "part:full" -> canvas
+let gridCanvases = {};     // key "part:layer" -> canvas
+let gridGhosts = {};       // key "part:layer" -> [part, layer] shown faintly behind it
+let resultCanvases = {};   // key "group:index" -> canvas
 
 function setupCanvas(canvas, w, h) {
   const dpr = window.devicePixelRatio || 1;
@@ -684,54 +819,86 @@ function setupCanvas(canvas, w, h) {
   return ctx;
 }
 
-function partTitle(part) {
+const orRows = (a, b) => a.map((v, i) => v | b[i]);
+
+// The bitmaps each tab edits, in groups: a title, the editable layers (bitmap = style.masks[part][layer],
+// ghost = the bitmap shown faintly behind it) and the resulting characters shown under them.
+function layout() {
   const h = !style.dir;
-  return {
-    start: ["Start", h ? "left edge" : "bottom"],
-    middle: ["Middle", "repeated"],
-    end: ["End", h ? "right edge" : "top"]
-  }[part];
+  const side = { start: h ? "left edge" : "bottom", end: h ? "right edge" : "top" };
+  if (mode === "bar") {
+    return PARTS.map(p => ({
+      key: p,
+      title: { start: ["Start", side.start], middle: ["Middle", "repeated"], end: ["End", side.end] }[p],
+      layers: [
+        { part: p, layer: 0, cap: "Fill area (AND)", label: `${p} fill area (AND mask)`, ghost: [p, 1] },
+        { part: p, layer: 1, cap: "Frame (OR)", label: `${p} frame (OR mask)`, ghost: [p, 0] }
+      ],
+      results: [
+        ["empty", () => style.masks[p][1]],
+        ["full", () => orRows(style.masks[p][0], style.masks[p][1])]
+      ]
+    }));
+  }
+  const ptr = () => style.masks.middle[0];
+  return [
+    { key: "pointer", title: ["Pointer", "middle AND mask"],
+      layers: [{ part: "middle", layer: 0, cap: "Pointer (AND)", label: "dial pointer (middle AND mask)", ghost: ["middle", 1] }],
+      results: [["on the scale", () => orRows(ptr(), style.masks.middle[1])]] },
+    { key: "scale", title: ["Scale", "middle OR mask, repeated"],
+      layers: [{ part: "middle", layer: 1, cap: "Scale (OR)", label: "dial scale (middle OR mask)", ghost: ["middle", 0] }],
+      results: [["scale", () => style.masks.middle[1]]] },
+    { key: "begin", title: ["Begin", side.start + ", start OR mask"],
+      layers: [{ part: "start", layer: 1, cap: "Begin (OR)", label: "dial begin character (start OR mask)", ghost: ["middle", 0] }],
+      results: [["begin", () => style.masks.start[1]], ["with pointer", () => orRows(style.masks.start[1], ptr())]] },
+    { key: "end", title: ["End", side.end + ", end OR mask"],
+      layers: [{ part: "end", layer: 1, cap: "End (OR)", label: "dial end character (end OR mask)", ghost: ["middle", 0] }],
+      results: [["end", () => style.masks.end[1]], ["with pointer", () => orRows(style.masks.end[1], ptr())]] }
+  ];
 }
 
 function buildEditor() {
   const host = document.getElementById("parts");
   host.innerHTML = "";
-  for (const part of PARTS) {
+  gridCanvases = {}; gridGhosts = {}; resultCanvases = {};
+  for (const group of layout()) {
     const div = document.createElement("div");
     div.className = "part";
     const h3 = document.createElement("h3");
-    h3.dataset.part = part;
+    h3.dataset.group = group.key;
     div.appendChild(h3);
     const layers = document.createElement("div");
     layers.className = "layers";
-    [0, 1].forEach(layer => {
+    for (const l of group.layers) {
+      const key = l.part + ":" + l.layer;
       const wrap = document.createElement("div");
       wrap.className = "layer";
-      wrap.dataset.key = part + ":" + layer;
+      wrap.dataset.key = key;
       const canvas = document.createElement("canvas");
-      canvas.setAttribute("aria-label", `${part} ${layer ? "frame (OR mask)" : "fill area (AND mask)"}`);
+      canvas.setAttribute("aria-label", l.label);
       setupCanvas(canvas, CELL * 5, CELL * 8);
-      attachPainter(canvas, part, layer);
+      attachPainter(canvas, l.part, l.layer);
       const cap = document.createElement("div");
       cap.className = "cap";
-      cap.textContent = layer ? "Frame (OR)" : "Fill area (AND)";
-      cap.addEventListener("click", () => select(part, layer));
+      cap.textContent = l.cap;
+      cap.addEventListener("click", () => select(l.part, l.layer));
       wrap.append(canvas, cap);
       layers.appendChild(wrap);
-      gridCanvases[part + ":" + layer] = canvas;
-    });
+      gridCanvases[key] = canvas;
+      gridGhosts[key] = l.ghost;
+    }
     div.appendChild(layers);
     const results = document.createElement("div");
     results.className = "results";
-    for (const kind of ["empty", "full"]) {
+    group.results.forEach(([label], i) => {
       const fig = document.createElement("figure");
       const c = document.createElement("canvas");
-      resultCanvases[part + ":" + kind] = c;
+      resultCanvases[group.key + ":" + i] = c;
       const cap = document.createElement("figcaption");
-      cap.textContent = kind;
+      cap.textContent = label;
       fig.append(c, cap);
       results.appendChild(fig);
-    }
+    });
     div.appendChild(results);
     host.appendChild(div);
   }
@@ -747,7 +914,8 @@ function drawGrid(part, layer) {
   const canvas = gridCanvases[part + ":" + layer];
   const ctx = canvas.getContext("2d");
   const rows = style.masks[part][layer];
-  const other = style.masks[part][1 - layer];
+  const ghost = gridGhosts[part + ":" + layer] || [part, 1 - layer];
+  const other = style.masks[ghost[0]][ghost[1]];
   const W = CELL * 5, H = CELL * 8;
   ctx.fillStyle = colors["cell-bg"];
   ctx.fillRect(0, 0, W, H);
@@ -770,19 +938,18 @@ function drawGrid(part, layer) {
 }
 
 function drawEditor() {
-  for (const part of PARTS) {
-    const [title, sub] = partTitle(part);
-    const h3 = document.querySelector(`h3[data-part=${part}]`);
+  const theme = LCD_THEMES[ui.theme] || LCD_THEMES.green;
+  for (const group of layout()) {
+    const [title, sub] = group.title;
+    const h3 = document.querySelector(`h3[data-group=${group.key}]`);
+    if (!h3) continue; // editor not built for this tab yet
     h3.innerHTML = `${title} <small>(${sub})</small>`;
-    for (const layer of [0, 1]) {
-      drawGrid(part, layer);
-      const wrap = document.querySelector(`.layer[data-key="${part}:${layer}"]`);
-      wrap.classList.toggle("active", ui.active.part === part && ui.active.layer === layer);
+    for (const l of group.layers) {
+      drawGrid(l.part, l.layer);
+      const wrap = document.querySelector(`.layer[data-key="${l.part}:${l.layer}"]`);
+      wrap.classList.toggle("active", ui.active.part === l.part && ui.active.layer === l.layer);
     }
-    const m = style.masks[part];
-    const theme = LCD_THEMES[ui.theme] || LCD_THEMES.green;
-    drawCharCanvas(resultCanvases[part + ":empty"], m[1], theme, 2);
-    drawCharCanvas(resultCanvases[part + ":full"], m[0].map((v, i) => v | m[1][i]), theme, 2);
+    group.results.forEach(([, bitmap], i) => drawCharCanvas(resultCanvases[group.key + ":" + i], bitmap(), theme, 2));
   }
 }
 
@@ -915,7 +1082,7 @@ function drawPreview() {
 
   // screen contents: null = space
   const screen = Array.from({ length: rows }, () => Array(cols).fill(null));
-  const size = CORE.barSize(style, msg ? 2 : ui.len);
+  const size = currentSize(msg ? 2 : ui.len);
   const slider = document.getElementById("valueSlider");
   slider.max = Math.max(0, size);
   ui.value = Math.max(0, Math.min(size, ui.value));
@@ -925,8 +1092,8 @@ function drawPreview() {
   let result = null;
   const shared = CORE.sharedChars(style);
   if (!msg) {
-    result = CORE.showProgress(style, ui.len, value);
-    const bitmapOf = code => (code === 4 ? result.partial : shared[code]);
+    result = mode === "dial" ? CORE.showDial(style, ui.len, value, ui.gap) : CORE.showProgress(style, ui.len, value, ui.gap);
+    const bitmapOf = code => (code >= 4 ? result.slots[code] : shared[code]);
     result.codes.forEach((code, i) => {
       const x = style.dir ? ui.col : ui.col + i;
       const y = style.dir ? ui.row - i : ui.row;
@@ -942,10 +1109,15 @@ function drawPreview() {
   }
 
   const pct = size > 0 ? Math.round(100 * value / size) : 0;
-  const cd = CORE.cellDim(style.dir);
-  document.getElementById("valueLabel").textContent =
-    `Value: ${value} of ${Math.max(0, size)} pixels (${pct}%)  ·  size() = ${ui.len} × ${cd} − ${style.so} − ${style.eo} = ${size}`;
+  const st = CORE.cellStep(style.dir, ui.gap);
+  document.getElementById("valueLabel").textContent = mode === "dial"
+    ? `Pointer position: ${value} of ${Math.max(0, size)} (${pct}%)  ·  size() = (${ui.len} − 1) × ${st} − ${style.so} − ${style.eo} = ${size}`
+    : `Value: ${value} of ${Math.max(0, size)} pixels (${pct}%)  ·  size() = ${ui.len} × ${st}${ui.gap ? " − 1" : ""} − ${style.so} − ${style.eo} = ${size}`;
+}
 
+// The largest value of showProgress() for the current tab, style and gap setting.
+function currentSize(len) {
+  return mode === "dial" ? CORE.dialSize(style, len, ui.gap) : CORE.barSize(style, len, ui.gap);
 }
 
 /* ===========================================================================
@@ -958,7 +1130,7 @@ function tick(t) {
   if (!ui.animate) return;
   const dt = lastTime ? Math.min(0.1, (t - lastTime) / 1000) : 0;
   lastTime = t;
-  const size = Math.max(0, CORE.barSize(style, ui.len));
+  const size = Math.max(0, currentSize(ui.len));
   const before = Math.round(ui.value);
   ui.value += animDir * ui.speed * dt;
   if (ui.value >= size) { ui.value = size; animDir = -1; }
@@ -1005,15 +1177,30 @@ function maskBlock(rows, label, indent) {
 function initializer() {
   const h = !style.dir;
   const side = { start: h ? "left" : "bottom", end: h ? "right" : "top", middle: "middle" };
+  const dial = mode === "dial";
+  const label = (p, l) => !dial ? `${p}${l ? "ORmask - frame" : "ANDmask - fill area"} (${side[p]})`
+    : p === "middle" ? (l ? "middleORmask - dial scale" : "middleANDmask - dial pointer")
+    : (l ? `${p}ORmask - dial ${p === "start" ? "begin" : "end"} character (${side[p]})` : `${p}ANDmask - not used by a dial`);
   const part = p =>
-    `    {\n${maskBlock(style.masks[p][0], `${p}ANDmask - fill area (${side[p]})`, 8)},\n` +
-    `${maskBlock(style.masks[p][1], `${p}ORmask - frame (${side[p]})`, 8)}\n    }`;
+    `    {\n${maskBlock(style.masks[p][0], label(p, 0), 8)},\n` +
+    `${maskBlock(style.masks[p][1], label(p, 1), 8)}\n    }`;
   return `${style.name} = {\n` +
     // order of the members in struct barstyle: startMask, endMask, middleMask
     `${part("start")},\n${part("end")},\n${part("middle")},\n` +
-    `    ${style.so}, // startOffset: unfillable pixels at the ${side.start}\n` +
-    `    ${style.eo}, // endOffset: unfillable pixels at the ${side.end}\n` +
+    (dial ? `    ${style.so}, // startOffset: the pointer stays this many pixels from the ${side.start} edge\n` +
+            `    ${style.eo}, // endOffset: the pointer stays this many pixels from the ${side.end} edge\n`
+          : `    ${style.so}, // startOffset: unfillable pixels at the ${side.start}\n` +
+            `    ${style.eo}, // endOffset: unfillable pixels at the ${side.end}\n`) +
     `    ${style.dir}  // orientation: 0 = horizontal, 1 = vertical\n};`;
+}
+
+// How a sketch uses the exported style, one line per item
+function usageLines(styleExpr) {
+  const lines = [`LCD barDisplay(lcd, ${styleExpr});`];
+  lines.push(mode === "dial" ? "SmoothDialBar dial(barDisplay, 16, 0, 1);   // uses CGRAM slots 4 and 5"
+                             : "SmoothProgressBar bar(barDisplay, 16, 0, 1);");
+  if (ui.gap) lines.unshift("#define SMOOTH_PROGRESS_GAP 1   // before #include <SmoothProgress.h>, as in the preview");
+  return lines;
 }
 
 function descLines(prefix) {
@@ -1021,16 +1208,17 @@ function descLines(prefix) {
 }
 
 function arrayCode() {
-  const usage = ui.progmem ? `LCD barDisplay(lcd, inPROGMEM(${style.name}));` : `LCD barDisplay(lcd, ${style.name});`;
+  const usage = usageLines(ui.progmem ? `inPROGMEM(${style.name})` : style.name);
   return descLines("// ") +
-    `// Paste after #include <SmoothProgress.h>. Usage:  ${usage}\n` +
+    `// Paste after #include <SmoothProgress.h>. Usage:\n` +
+    usage.map(l => `//   ${l}\n`).join("") +
     `static const ${ui.progmem ? "PROGMEM " : ""}struct barstyle ${initializer()}\n`;
 }
 
 function headerCode() {
   const n = nameParts(style.name);
   return `#ifndef ${n.guard}\n#define ${n.guard}\n\n` +
-    `// Contains the bit masks defining a style for a smooth progress bar\n` +
+    `// Contains the bit masks defining a style for a ${mode === "dial" ? "dial (DialBar)" : "smooth progress bar"}\n` +
     `// to be used with SmoothProgress library\n` +
     `// https://github.com/Gjorgjevikj/SmoothProgress\n//\n` +
     descLines("// ") +
@@ -1038,7 +1226,7 @@ function headerCode() {
     `#include "barstyle.h"\n\n` +
     `// Usage:  put this file in your sketch folder and include it after <SmoothProgress.h>:\n` +
     `//          #include "${n.file}"\n` +
-    `//          LCD barDisplay(lcd, ${style.name});\n` +
+    usageLines(style.name).map(l => `//          ${l}\n`).join("") +
     `// To keep this style in FLASH (saves 49 bytes of RAM): put  #define ${n.progmemMacro}  (this style only)\n` +
     `// or  #define BAR_STYLES_IN_PROGMEM  (all styles) BEFORE including this header, and wrap it:\n` +
     `//          LCD barDisplay(lcd, inPROGMEM(${style.name}));\n\n` +
@@ -1110,13 +1298,14 @@ function parseStyle(text) {
                  : /^0[xX]/.test(t) ? parseInt(t.slice(2), 16) : parseInt(t, 10);
   const v = tokens.slice(0, 51).map(val);
   const rows = i => v.slice(i, i + 8).map(x => x & 0x1F);
-  return sanitizeStyle({
+  const s = sanitizeStyle({
     name: m[1],
     desc: style.desc,
     // struct order: startMask, endMask, middleMask
     masks: { start: [rows(0), rows(8)], end: [rows(16), rows(24)], middle: [rows(32), rows(40)] },
     so: v[48], eo: v[49], dir: v[50]
   });
+  return mode === "dial" ? normalizeDial(s) : s;
 }
 
 /* ===========================================================================
@@ -1128,9 +1317,67 @@ function syncStyleInputs() {
   document.getElementById(style.dir ? "dirV" : "dirH").checked = true;
   document.getElementById("soInput").value = style.so;
   document.getElementById("eoInput").value = style.eo;
+  if (mode === "dial") {
+    document.getElementById("offsetHint").textContent = "0 lets the pointer reach the outer edges of the begin and end characters.";
+    return;
+  }
   const s = suggestOffsets();
   document.getElementById("offsetHint").textContent =
     (s.so === style.so && s.eo === style.eo) ? "Offsets match the fill areas." : `Auto would suggest start ${s.so}, end ${s.eo}.`;
+}
+
+// Texts and controls that differ between the progress bar and the dial tab
+function applyModeTexts() {
+  const dial = mode === "dial";
+  document.getElementById("subtitle").textContent = dial
+    ? "Draw a dial (a pointer moving along a scale), preview it on a character LCD, and export it for the SmoothProgress Arduino library."
+    : "Draw a custom progress bar style, preview it on a character LCD, and export it for the SmoothProgress Arduino library.";
+  document.getElementById("offsetTitle").textContent = dial
+    ? "Offsets (pixels the pointer keeps from the ends, 0..7)"
+    : "Offsets (pixels that can never be filled, 0..7)";
+  document.getElementById("autoOffsets").hidden = dial;
+  document.querySelectorAll("details[data-mode]").forEach(d => { d.hidden = d.dataset.mode !== mode; });
+  document.getElementById("mirrorBtn").textContent = dial ? "Mirror begin → end" : "Mirror start → end";
+  document.getElementById("mirrorBtn").title = dial
+    ? "Make the end character a mirror image of the begin character (and copy the start offset to the end)"
+    : "Make the end character a mirror image of the start character (and copy the start offset to the end)";
+  document.getElementById("scopePart").textContent = dial ? "the selected part" : "both bitmaps of the selected part";
+  document.getElementById("scopeAll").textContent = dial ? "all 4 bitmaps" : "all 6 bitmaps";
+  document.getElementById("editorHint").textContent = dial
+    ? "Click a bitmap to select it. Left-click draws, right-click erases. The pointer is shown faintly behind the scale, begin and end, to help line them up."
+    : "Click a bitmap to select it. Left-click draws, right-click erases. Arrow keys shift the selection, H / V flip it.";
+  document.querySelectorAll("[role=tab]").forEach(t => {
+    const on = t.dataset.mode === mode;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
+  document.getElementById("main").setAttribute("aria-labelledby", "tab-" + mode);
+  fillPresets();
+}
+
+function presetList() { return mode === "dial" ? DIAL_PRESETS : PRESETS; }
+function fillPresets() {
+  const ps = document.getElementById("presetSelect");
+  ps.innerHTML = `<option value="">— choose a style —</option><option value="__empty">Empty style</option>` +
+    presetList().map((p, i) => `<option value="${i}">${p.file.replace(".h", "")} · ${p.dir ? "vertical" : "horizontal"}</option>`).join("");
+}
+
+// Switches between the progress bar and the dial tab
+function setMode(newMode) {
+  if (newMode === mode) return;
+  styles[mode] = style;
+  mode = newMode;
+  style = styles[mode];
+  undoStack = histories[mode].undo;
+  redoStack = histories[mode].redo;
+  if (!layout().some(g => g.layers.some(l => l.part === ui.active.part && l.layer === ui.active.layer))) {
+    const first = layout()[0].layers[0];
+    ui.active = { part: first.part, layer: first.layer };
+  }
+  ui.value = 0;
+  buildEditor();
+  applyModeTexts();
+  refreshAll();
 }
 function updateHistoryButtons() {
   document.getElementById("undoBtn").disabled = !undoStack.length;
@@ -1169,19 +1416,33 @@ function loadStyle(newStyle) {
 }
 
 function initControls() {
+  // tabs (left / right arrow keys move between them)
+  const tabs = Array.from(document.querySelectorAll("[role=tab]"));
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => setMode(t.dataset.mode));
+    t.addEventListener("keydown", e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      e.stopPropagation();
+      const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      setMode(next.dataset.mode);
+    });
+  });
+
   // presets
   const ps = document.getElementById("presetSelect");
-  ps.innerHTML = `<option value="">— choose a style —</option><option value="__empty">Empty style</option>` +
-    PRESETS.map((p, i) => `<option value="${i}">${p.file.replace(".h", "")} · ${p.dir ? "vertical" : "horizontal"}</option>`).join("");
+  fillPresets();
   ps.addEventListener("change", () => {
     if (ps.value === "") return;
     let s;
-    if (ps.value === "__empty") s = { name: "barStyleMy", desc: "", dir: style.dir, so: 0, eo: 0, masks: emptyMasks() };
+    if (ps.value === "__empty") s = { name: DEFAULT_NAME[mode], desc: "", dir: style.dir, so: 0, eo: 0, masks: emptyMasks() };
     else {
-      const p = PRESETS[Number(ps.value)];
+      const p = presetList()[Number(ps.value)];
       s = presetToStyle(p);
-      s.name = "barStyleMy";
+      s.name = DEFAULT_NAME[mode];
       s.desc = "Based on " + p.name + ": " + p.desc;
+      if (mode === "dial") normalizeDial(s);
     }
     loadStyle(s);
     if (s.dir && displayDims().rows < 2) { ui.display = "16x4"; document.getElementById("displaySelect").value = ui.display; }
@@ -1269,6 +1530,9 @@ function initControls() {
   const speed = document.getElementById("speedSlider");
   speed.value = ui.speed;
   speed.addEventListener("input", () => { ui.speed = Number(speed.value); save(); });
+  const gapChk = document.getElementById("gapChk");
+  gapChk.checked = ui.gap;
+  gapChk.addEventListener("change", () => { ui.gap = gapChk.checked; drawPreview(); updateExport(); save(); });
 
   // export
   document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { ui.view = b.dataset.view; updateToolButtons(); updateExport(); save(); }));
@@ -1344,6 +1608,7 @@ function initControls() {
 load();
 buildEditor();
 initControls();
+applyModeTexts();
 refreshAll();
 setAnimate(ui.animate);
 </script>

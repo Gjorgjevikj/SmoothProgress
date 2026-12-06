@@ -13,6 +13,7 @@ on:
       - "README.md"
       - "src/**"
       - "extras/**"
+      - "examples/**"
   workflow_dispatch:
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
           doxygen Doxyfile
       - name: Check that the main classes are documented
         run: |
-          for page in class_progress_bar class_bar_display class_bar_pos classin_p_r_o_g_m_e_m structbarstyle; do
+          for page in class_progress_bar class_dial_bar class_bar_display class_bar_pos classin_p_r_o_g_m_e_m structbarstyle; do
             test -f "docs/html/$page.html" || { echo "::error::docs/html/$page.html was not generated"; exit 1; }
           done
       # The README links to these files with relative paths, which work on GitHub;
@@ -50,9 +51,10 @@ jobs:
       # the bar style editor usable online.
       - name: Copy files the README links to
         run: |
-          mkdir -p docs/html/src docs/html/extras
+          mkdir -p docs/html/src docs/html/extras docs/html/examples
           cp src/*.h docs/html/src/
           cp extras/BarStyleEditor.html docs/html/extras/
+          cp -r examples/. docs/html/examples/
       - name: Check relative links on the main page
         run: |
           cd docs/html
