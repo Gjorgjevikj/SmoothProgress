@@ -290,7 +290,7 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 
 | Example | Level | What it shows |
 |---|---|---|
-| `HelloProgress` | ⭐ start here | One bar following a potentiometer, I2C LCD |
+| [HelloProgress](https://wokwi.com/projects/483066567999396865) | ⭐ start here | One bar following a potentiometer, I2C LCD |
 | [BasicProgress](https://wokwi.com/projects/340163942547456594) | ⭐ | One bar on a directly wired LCD; moving and resizing a bar |
 | [TwoPB_i2c](https://wokwi.com/projects/340162617844695634) | ⭐ | Two bars and switching styles |
 | [FourPB](https://wokwi.com/projects/340163248599859794) | ⭐⭐ | The maximum: four bars on one display |
@@ -300,7 +300,7 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 | [SinglePBudc](https://wokwi.com/projects/340163109423415890) | ⭐⭐ | Using the free custom characters next to a bar |
 | [StylesInFlash](https://wokwi.com/projects/340162932171080276) | ⭐⭐⭐ | Styles in flash memory and a custom style |
 | [MultipleDisplays](https://wokwi.com/projects/340166928469328468) | ⭐⭐⭐ | Three LCDs at once with the hd44780 library |
-| `DialBar` | ⭐⭐ | A radio tuning dial: a pointer gliding along a scale |
+| [DialBar](https://wokwi.com/projects/483066139767221249) | ⭐⭐ | A radio tuning dial: a pointer gliding along a scale |
 
 ### More screenshots
 
