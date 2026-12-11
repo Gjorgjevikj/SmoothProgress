@@ -145,7 +145,11 @@ You can switch the style at runtime with `barDisplay.setStyle(barStyle2);`. Ever
 
 ### Designing your own style
 
-The easiest way is the **bar style editor**, [`extras/BarStyleEditor.html`](extras/BarStyleEditor.html). It is a single HTML file that works offline: download it (or open it from the library's `extras` folder) and open it in any web browser. You can:
+The easiest way is the **bar style editor**, [`extras/BarStyleEditor.html`](extras/BarStyleEditor.html). It is a single HTML file that works offline: download it (or open it from the library's `extras` folder) and open it in any web browser. 
+
+![BarStyleEditor](extras/BarStyleEditor.png)
+
+You can:
 
 - start from any built-in style or import an existing style header;
 - draw the start, middle and end characters pixel by pixel (pencil, eraser, fill, flip and shift);
