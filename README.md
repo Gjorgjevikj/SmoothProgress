@@ -304,7 +304,7 @@ In the IDE: **File → Examples → SmoothProgress**. Each one can also be tried
 
 ### More screenshots
 
-![ProgressBar0](extras/spb2s0.png) ![ProgressBar2](extras/spb2s2.png) ![ProgressBar3](extras/spb2s3.png)
+![ProgressBar0](extras/spb2s0.png) ![ProgressBar2](extras/spb2s2.png) ![ProgressBar3](extras/spb2s3.png) ![DialBar](extras/DialBar.png)
 
 ![ProgressV2](extras/v2.png) ![ProgressT4v](extras/T4v.png) ![ProgressBat4h](extras/Bat4h.png) ![ProgressBat4v](extras/Bat4v.png)
 
